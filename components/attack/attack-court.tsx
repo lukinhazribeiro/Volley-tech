@@ -1,7 +1,7 @@
 "use client"
 
 import { attackLineColors } from "@/lib/attack/volley-stats"
-import { COURT_ORANGE, CourtChip, PerspectiveCourt, projectCourt, type CourtZone } from "@/components/court/perspective-court"
+import { COURT_ORANGE, CourtArrow, CourtChip, CourtPill, PerspectiveCourt, ZONE_COLUMNS, ZONE_ROWS, projectCourt, type CourtZone } from "@/components/court/perspective-court"
 
 export interface AttackCourtLine {
   attackType: string
@@ -12,14 +12,7 @@ export interface AttackCourtLine {
 // Coordenadas planas das linhas (x 5 a 195, y 25 a 215) convertidas para a quadra em perspectiva.
 const toCourt = (x: number, y: number) => projectCourt((x - 5) / 190, (y - 25) / 190)
 
-const ZONES: CourtZone[] = [
-  { zone: 4, u: 1 / 6, v: 0.11 },
-  { zone: 3, u: 0.5, v: 0.11 },
-  { zone: 2, u: 5 / 6, v: 0.11 },
-  { zone: 5, u: 1 / 6, v: 0.94 },
-  { zone: 6, u: 0.5, v: 0.94 },
-  { zone: 1, u: 5 / 6, v: 0.94 },
-]
+const ZONES: CourtZone[] = [4, 3, 2, 5, 6, 1].map(zone => ({ zone, u: ZONE_COLUMNS[zone], v: ZONE_ROWS[zone] }))
 const ATTACKERS = [
   { label: "P2", x: 20 },
   { label: "P3", x: 100 },
@@ -42,15 +35,14 @@ export function AttackCourt({ lines }: { lines: AttackCourtLine[] }) {
               const midY = (y1 + y2) / 2
               return (
                 <g key={`${l.attackType}-${i}`}>
-                  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={Math.max(3, l.percentage / 12)} strokeLinecap="round" style={{ filter: `url(#${glow})` }} />
-                  <circle cx={x2} cy={y2} r="4" fill={color} stroke="#fff" strokeWidth="1" />
+                  <CourtArrow x1={x1} y1={y1} x2={x2} y2={y2} color={color} width={Math.min(5, Math.max(2.4, l.percentage / 20))} glow={glow} />
                   <CourtChip x={midX} y={midY} r={11} label={`${l.percentage}%`} fill={color} stroke="#fff" fontSize={8.5} />
                 </g>
               )
             })}
             {ATTACKERS.map(({ label, x }) => {
               const [cx, cy] = toCourt(x, 25)
-              return <CourtChip key={label} x={cx} y={cy} r={10} label={label} fill="#1d4ed8" stroke="#bfdbfe" fontSize={8.5} />
+              return <CourtPill key={label} x={cx} y={cy} label={label} fontSize={8.5} />
             })}
           </>
         )}

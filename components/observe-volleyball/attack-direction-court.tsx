@@ -3,14 +3,14 @@
 import { useState } from "react"
 import type { ObserveRecord } from "@/lib/observe-volleyball/data"
 import { attackDirection } from "@/lib/observe-volleyball/attack-directions"
-import { COURT_BLUE, COURT_ORANGE, CourtChip, PerspectiveCourt, ZONE_COLUMNS, projectCourt, type CourtZone } from "@/components/court/perspective-court"
+import { COURT_BLUE, COURT_ORANGE, CourtArrow, CourtChip, CourtPill, PerspectiveCourt, ZONE_COLUMNS, ZONE_ROWS, projectCourt, type CourtZone } from "@/components/court/perspective-court"
 import { HudFrame } from "./hud-frame"
 
 // Vista do atacante: P2 à esquerda enfrenta a zona 4 e P4 à direita enfrenta a zona 2.
 // Origens com a mesma regra de destino ficam juntas: P2/P1, P3/P6 e P4/P5.
 const originGroups: Record<string, string> = { P2: "P2/P1", P1: "P2/P1", P3: "P3/P6", P6: "P3/P6", P4: "P4/P5", P5: "P4/P5" }
 const origins: Record<string, [number, number]> = { "P2/P1": [0.1, 0], "P3/P6": [0.5, 0], "P4/P5": [0.9, 0] }
-const zoneRows: Record<number, number> = { 4: 0.17, 3: 0.17, 2: 0.17, 7: 0.5, 8: 0.5, 9: 0.5, 5: 0.83, 6: 0.83, 1: 0.83 }
+const zoneRows = ZONE_ROWS
 const zones: CourtZone[] = Object.entries(zoneRows).map(([zone, v]) => ({ zone: Number(zone), u: ZONE_COLUMNS[Number(zone)], v }))
 
 export function AttackDirectionCourt({ spatial }: { spatial: ObserveRecord[] }) {
@@ -43,12 +43,11 @@ export function AttackDirectionCourt({ spatial }: { spatial: ObserveRecord[] }) 
               const color = colorOf(entry.count)
               return <g key={`${entry.origin}-${entry.destination}`}>
                 <title>{`${entry.origin} para zona ${entry.destination}: ${attackDirection(entry.origin, entry.destination) ?? "não classificado"}, ${entry.count} ${entry.count === 1 ? "ataque" : "ataques"}`}</title>
-                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={Math.min(7, 3 + entry.count * 0.5)} strokeLinecap="round" style={{ filter: `url(#${glow})` }} />
-                <circle cx={x2} cy={y2} r="4" fill={color} stroke="#fff" strokeWidth="1" />
+                <CourtArrow x1={x1} y1={y1} x2={x2} y2={y2} color={color} width={Math.min(4.5, 2.4 + entry.count * 0.35)} glow={glow} trim={zoneRows[entry.destination] > 0.7 ? 11 : 6} />
                 <CourtChip x={(x1 + x2) / 2} y={(y1 + y2) / 2} r={11} label={`${share(entry.count)}%`} fill={color} stroke="#fff" fontSize={8.5} />
               </g>
             })}
-            {Object.entries(origins).map(([position, [u, v]]) => { const [x, y] = projectCourt(u, v); return <CourtChip key={position} x={x} y={y} r={14} label={position} fill="#1d4ed8" stroke="#bfdbfe" fontSize={7.5} /> })}
+            {Object.entries(origins).map(([position, [u, v]]) => { const [x, y] = projectCourt(u, v); return <CourtPill key={position} x={x} y={y} label={position} fontSize={7.5} /> })}
           </>}
         </PerspectiveCourt>
       </div>
