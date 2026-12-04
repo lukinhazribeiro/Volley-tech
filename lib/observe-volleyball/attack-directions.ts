@@ -1,5 +1,19 @@
 export type AttackDirection = "Paralela" | "Paragonal" | "Diagonal longa" | "Diagonal média" | "Diagonal curta" | "Pingo cruzado" | "Pingo centralizado" | "Pingo paralelo" | "Pingo lateral"
 
+export const attackDirectionColors: Record<AttackDirection, string> = {
+  "Paralela": "#2563eb",
+  "Paragonal": "#7c3aed",
+  "Diagonal longa": "#dc2626",
+  "Diagonal média": "#ea580c",
+  "Diagonal curta": "#b45309",
+  "Pingo cruzado": "#059669",
+  "Pingo centralizado": "#0891b2",
+  "Pingo paralelo": "#4d7c0f",
+  "Pingo lateral": "#be185d",
+}
+
+export const unclassifiedDirectionColor = "#64748b"
+
 /**
  * Zonas de destino na numeração real da quadra adversária, vistas de trás de quem ataca
  * (rede no topo): a P4 enfrenta a zona 2 e a P2 enfrenta a zona 4.
