@@ -7,7 +7,7 @@ import { effectiveFormation, rotateTeamClockwise } from "@/lib/video-scout/match
 import type { Posicao } from "@/lib/video-scout/types"
 import type { NewRecord, ObserveMatch, ObserveRecord, Side, Skill } from "@/lib/observe-volleyball/data"
 import { matchScore } from "@/lib/observe-volleyball/scoring"
-import { currentServingSide, onCourtSetter } from "@/lib/observe-volleyball/lineup"
+import { currentServingSide, onCourtSetter, serveGainedBy } from "@/lib/observe-volleyball/lineup"
 import { TeamEditor } from "@/components/scout-action/team-editor"
 
 const positions: Record<Side, Posicao[]> = { A: ["P5", "P4", "P6", "P3", "P1", "P2"], B: ["P2", "P1", "P3", "P6", "P4", "P5"] }
@@ -21,14 +21,13 @@ const choices: Array<{ skill: Skill; label: string; icon: typeof Volleyball; res
   { skill: "adversario", label: "Adversário", icon: Users, results: [["erro", "Erro"], ["ponto", "Ponto"]] },
 ]
 
-type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean }
-export function ActionCollector({ match, records, setNumber, save, rotate, busy }: Props) {
+type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void }
+export function ActionCollector({ match, records, setNumber, save, rotate, busy, initialServer, onInitialServerChange }: Props) {
   const [editing, setEditing] = useState<{ side: Side; team: TeamConfig } | null>(null)
   const score = matchScore(records, setNumber, match.score_adjustments)
   const [selection, setSelection] = useState<{ side: Side; position: Posicao } | null>(null)
   const [opponentSide, setOpponentSide] = useState<Side>("A")
   const [setterSide, setSetterSide] = useState<Side>("A")
-  const [initialServer, setInitialServer] = useState<Side>("A")
   const setActions = records.filter(r => r.collector === "action" && r.set_number === setNumber)
   const servingSide = currentServingSide(records, setNumber, initialServer)
   const team = selection?.side === "B" ? match.team_b : match.team_a
@@ -45,14 +44,18 @@ export function ActionCollector({ match, records, setNumber, save, rotate, busy 
     const side = isOpponent ? opponentSide : isSetting ? chosenSetterSide : selection!.side
     const lastAction = records.filter(r => r.collector === "action" && r.set_number === setNumber).at(-1)
     const defenseType = lastAction?.skill === "bloqueio" ? "CO" : lastAction?.skill === "ataque" && lastAction.side !== side ? "AT" : "VL"
-    const ok = await save({ match_id: match.id, collector: "action", side, set_number: setNumber, skill, player_number: isOpponent ? null : athlete!.number, player_name: isOpponent ? null : athlete!.name, position: isOpponent ? null : position!, result: skill === "defesa" && result === "auto" ? defenseType : result, origin: null, destination: null, detail: skill === "defesa" ? defenseType : isSetting && player && selection ? `#${player.number} ${player.name} · ${selection.position}` : null })
-    if (ok) setSelection(null)
+    const row = { match_id: match.id, collector: "action" as const, side, set_number: setNumber, skill, player_number: isOpponent ? null : athlete!.number, player_name: isOpponent ? null : athlete!.name, position: isOpponent ? null : position!, result: skill === "defesa" && result === "auto" ? defenseType : result, origin: null, destination: null, detail: skill === "defesa" ? defenseType : isSetting && player && selection ? `#${player.number} ${player.name} · ${selection.position}` : null }
+    const gained = serveGainedBy(records, [...records, row], setNumber, initialServer)
+    const ok = await save(row)
+    if (!ok) return
+    setSelection(null)
+    if (gained) await rotate(gained, rotateTeamClockwise(gained === "A" ? match.team_a : match.team_b))
   }
   return <div className="obs-action">
     <div className="obs-scoreboard" aria-label={`Set ${setNumber}`}><div className="obs-team-name blue">{match.team_a_name}</div><div className="obs-score" aria-label={`Pontos de ${match.team_a_name}`}>{score.A}</div><div className="obs-set">SET {setNumber}</div><div className="obs-score" aria-label={`Pontos de ${match.team_b_name}`}>{score.B}</div><div className="obs-team-name orange">{match.team_b_name}</div></div>
     <p className="sr-only">Selecione uma atleta na quadra e depois registre o fundamento e o resultado. O placar acompanha pontos e erros registrados.</p>
-    {!setActions.some(r => r.skill === "saque" || r.result === "ponto" || r.result === "erro") && <label className="flex flex-wrap items-center gap-2 text-sm">Equipe que começa sacando <select className="field w-auto" value={initialServer} onChange={e => setInitialServer(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select><span className="muted">Seleção neste aparelho até registrar um saque ou ponto.</span></label>}
-    <p className="muted text-sm">Saque: {servingSide === "A" ? match.team_a_name : match.team_b_name}. O líbero ocupa o fundo do central; na P1, o central saca antes da troca. Selecione o atacante para registrar o alvo do levantamento.</p>
+    {!setActions.some(r => r.skill === "saque" || r.result === "ponto" || r.result === "erro") && <label className="flex flex-wrap items-center gap-2 text-sm">Equipe que começa sacando <select className="field w-auto" value={initialServer} onChange={e => onInitialServerChange(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select><span className="muted">Seleção neste aparelho até registrar um saque ou ponto.</span></label>}
+    <p className="muted text-sm">Saque: {servingSide === "A" ? match.team_a_name : match.team_b_name}. O rodízio é automático: quando o saque muda de equipe, quem recupera o saque gira uma posição (use Girar só para corrigir). O líbero ocupa o fundo do central; na P1, o central saca antes da troca. Selecione o atacante para registrar o alvo do levantamento.</p>
     <div className="obs-action-court">{(["A", "B"] as const).map(side => {
       const t = side === "A" ? match.team_a : match.team_b
       return <div key={side} className={`obs-court-half ${side === "B" ? "right" : ""}`} aria-label={`Formação de ${t.name}`}>

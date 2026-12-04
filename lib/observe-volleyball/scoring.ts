@@ -32,6 +32,26 @@ export function matchScore(records: ObserveRecord[], setNumber?: number, adjustm
   return adjusted.reduce((total, delta) => ({ A: Math.max(0, total.A + (delta?.A ?? 0)), B: Math.max(0, total.B + (delta?.B ?? 0)) }), score)
 }
 
+export type ScorePoint = { n: number; A: number; B: number; side: Side | null }
+
+// Placar após cada ponto do set, começando em 0 × 0 (n = 0).
+export function pointSequence(records: ObserveRecord[], setNumber: number): ScorePoint[] {
+  const actions = effectiveRecords(records).filter(r => r.collector === "action")
+  const points: ScorePoint[] = [{ n: 0, A: 0, B: 0, side: null }]
+  let A = 0
+  let B = 0
+  for (let i = 0; i < actions.length; i++) {
+    const action = actions[i]
+    if (action.set_number !== setNumber || linkedBlockError(actions[i - 1], action)) continue
+    const side: Side | null = action.result === "ponto" ? action.side : action.result === "erro" ? (action.side === "A" ? "B" : "A") : null
+    if (!side) continue
+    if (side === "A") A++
+    else B++
+    points.push({ n: points.length, A, B, side })
+  }
+  return points
+}
+
 // Ajuste manual: guarda só a diferença entre o placar desejado e o calculado pelos registros, sem alterar estatísticas.
 export function adjustmentFor(records: ObserveRecord[], setNumber: number, desired: Record<Side, number>): Record<Side, number> {
   const base = matchScore(records, setNumber)

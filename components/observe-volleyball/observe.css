@@ -75,3 +75,12 @@
 @media (max-width:480px) { .observe .obs-summary-grid, .observe .obs-skill-grid { grid-template-columns:1fr; }.observe .obs-wide { grid-column:auto; }.observe .obs-report header h2 { font-size:14px; }.observe .obs-report header strong { font-size:18px; } }
 @media print { body * { visibility:hidden !important; }.observe .obs-report, .observe .obs-report * { visibility:visible !important; }.observe .obs-report { position:absolute; left:0; top:0; width:100%; padding:0; color:#061629; background:#fff; print-color-adjust:exact; -webkit-print-color-adjust:exact; }.observe .obs-report-grid { grid-template-columns:1fr 1.8fr; }.observe .obs-report section { break-inside:avoid; }.observe .obs-report textarea { min-height:40px; border:0; resize:none; } }
 @media (max-width:600px) { .observe .obs-score { min-width:42px; font-size:26px; }.observe .obs-set { min-width:45px; font-size:13px; }.observe .obs-action-court { padding:8px; }.observe .obs-court-half { padding:0 2px; }.observe .obs-action-label { flex-basis:32%; }.observe .obs-action-label span { min-width:30px; }.observe .obs-action-label svg { width:20px; }.observe .obs-result { border-width:2px; padding:7px 1px; }.observe .obs-opponent-select { max-width:75px; padding:4px; }.observe .obs-spatial-main { flex-direction:column; }.observe .obs-detail { width:100%; flex-direction:row; flex-wrap:wrap; }.observe .obs-detail h3 { width:100%; }.observe .obs-detail .button { flex:1; font-size:12px; padding:7px; }.observe .obs-spatial-stats { grid-template-columns:1fr; }.observe .obs-map-court { height:135px; }.observe .obs-origin-grid button { min-height:40px; } }
+
+.observe .obs-progress-set { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.observe .obs-progress-chart { height:220px; min-width:0; }
+.observe .obs-lcd { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; padding:8px 12px; background:#001225; border:2px solid var(--obs-border); border-radius:10px; }
+.observe .obs-lcd-team { max-width:30%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; font-weight:800; text-transform:uppercase; }
+.observe .obs-lcd-digits { display:flex; align-items:center; gap:6px; font-family:var(--font-mono),ui-monospace,monospace; font-size:34px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:2px; }
+.observe .obs-lcd-digits b { text-shadow:0 0 10px currentColor; }
+.observe .obs-lcd-digits i { font-style:normal; color:var(--obs-border); }
+.observe .obs-lcd small { margin-left:auto; color:#b4c4d1; font-size:12px; }

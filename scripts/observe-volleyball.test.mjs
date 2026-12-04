@@ -1,11 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { adjustmentFor, effectiveRecords, matchScore } from "../lib/observe-volleyball/scoring.ts"
+import { adjustmentFor, effectiveRecords, matchScore, pointSequence } from "../lib/observe-volleyball/scoring.ts"
 import { attackDirection } from "../lib/observe-volleyball/attack-directions.ts"
 import { playerStats } from "../lib/observe-volleyball/player-stats.ts"
 import { computeTGP } from "../lib/tgp.ts"
 import { appendPairedRecord } from "../lib/observe-volleyball/pair-records.ts"
-import { currentServingSide, onCourtSetter } from "../lib/observe-volleyball/lineup.ts"
+import { currentServingSide, onCourtSetter, serveGainedBy } from "../lib/observe-volleyball/lineup.ts"
 import { closeSetChanges, defaultSetTargets, reopenSetChanges, setsWon, setTarget, setWinner } from "../lib/observe-volleyball/sets.ts"
 
 let id = 0
@@ -118,4 +118,28 @@ test("placar: ajuste manual guarda só a diferença por set e não altera as est
   assert.deepEqual(matchScore(rows, undefined, adjustments), { A: 5, B: 1 })
   assert.deepEqual(matchScore(rows, 1, { 1: { A: -9, B: 0 } }), { A: 0, B: 1 })
   assert.deepEqual(matchScore(rows, 1, null), { A: 2, B: 1 })
+})
+
+test("rodízio automático gira só a equipe que recupera o saque", () => {
+  const rally = [action("ataque", "ponto", "A")]
+  assert.equal(serveGainedBy([], rally, 1, "A"), null)
+  assert.equal(serveGainedBy([], [action("ataque", "ponto", "B")], 1, "A"), "B")
+  assert.equal(serveGainedBy([], [action("saque", "erro", "A")], 1, "A"), "B")
+  assert.equal(serveGainedBy([action("ataque", "ponto", "B")], [action("ataque", "ponto", "B"), action("ataque", "erro", "B")], 1, "A"), "A")
+  assert.equal(serveGainedBy([], [action("recepcao", "certo", "B", 2)], 1, "A"), null)
+  assert.equal(serveGainedBy([], [action("ataque", "ponto", "B", 2)], 1, "A"), null)
+})
+
+test("set termina com 2 pontos de diferença, também no set de 15", () => {
+  assert.equal(setWinner({ A: 25, B: 24 }, 25), null)
+  assert.equal(setWinner({ A: 26, B: 24 }, 25), "A")
+  assert.equal(setWinner({ A: 28, B: 30 }, 25), "B")
+  assert.equal(setWinner({ A: 15, B: 14 }, 15), null)
+  assert.equal(setWinner({ A: 16, B: 14 }, 15), "A")
+  assert.equal(setWinner({ A: 14, B: 16 }, 15), "B")
+})
+
+test("sequência de pontos acumula o placar ponto a ponto", () => {
+  const points = pointSequence([action("ataque", "ponto", "A", 3), action("saque", "erro", "A", 3), action("ataque", "certo", "B", 3), action("ataque", "ponto", "B", 4)], 3)
+  assert.deepEqual(points.map(p => [p.n, p.A, p.B, p.side]), [[0, 0, 0, null], [1, 1, 0, "A"], [2, 1, 1, "B"]])
 })
