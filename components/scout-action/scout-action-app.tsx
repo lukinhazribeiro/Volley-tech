@@ -61,7 +61,7 @@ export function ScoutActionApp() {
       onExportPdf={(m) => exportActionMatchPdf(m)}
       onDeleteMatch={handleDelete}
       onFinish={handleFinish}
-      onExit={() => router.push("/scout-volleyball")}
+      onExit={() => router.push("/")}
     />
   )
 }

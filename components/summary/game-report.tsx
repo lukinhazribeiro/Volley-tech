@@ -17,7 +17,7 @@ type Team = {
   serving: boolean
   sets: number
   timeouts: number
-  penalties: Penalty[]
+  penalties?: Penalty[]
 }
 
 type Substitution = {

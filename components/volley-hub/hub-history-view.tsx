@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import useSWR from "swr"
-import { FolderOpen, FileUp, Video, Zap } from "lucide-react"
+import { useSearchParams } from "next/navigation"
+import { FolderOpen, FileUp, Zap } from "lucide-react"
 import { listAllEntries, listAthletes } from "@/lib/hub/data"
 import { HubCard, SectionTitle, EmptyState } from "./ui"
 import { ImportWizard } from "./import-wizard"
@@ -15,7 +16,11 @@ async function loadHistory() {
 
 export function HubHistoryView() {
   const { data, isLoading, mutate } = useSWR("hub-history", loadHistory)
-  const [wizardMode, setWizardMode] = useState<"local" | "video" | "action" | "vha" | null>(null)
+  const searchParams = useSearchParams()
+  const preselectId = searchParams.get("jogo")
+  const [wizardMode, setWizardMode] = useState<"local" | "action" | "observe" | "vha" | null>(
+    searchParams.get("importar") === "observe" ? "observe" : null,
+  )
 
   const athletes: HubAthlete[] = data?.athletes ?? []
   const entries: HubHistoryEntry[] = data?.entries ?? []
@@ -34,7 +39,7 @@ export function HubHistoryView() {
         <p className="font-mono text-xs uppercase tracking-widest text-[var(--hub-accent)]">Dados</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">Histórico</h1>
         <p className="mt-1 text-sm text-[var(--hub-muted)]">
-          Importe scouts do Scout Volleyball, do Scout Action, do Scout View IA ou arquivos .vha. O histórico
+          Importe scouts do Scout Volleyball, do Scout Action, do Observe Volleyball ou arquivos .vha. O histórico
           original nunca é modificado.
         </p>
       </div>
@@ -69,17 +74,10 @@ export function HubHistoryView() {
           </div>
         </HubCard>
 
-        <HubCard onClick={() => setWizardMode("video")}>
+        <HubCard onClick={() => setWizardMode("observe")}>
           <div className="flex items-start gap-3">
-            <div className="rounded-xl bg-[var(--hub-accent)]/15 p-2.5">
-              <Video className="h-5 w-5 text-[var(--hub-accent)]" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Importar do Scout View IA</h3>
-              <p className="mt-1 text-sm text-[var(--hub-muted)]">
-                Lê o histórico das partidas analisadas por vídeo e traz os fundamentos por atleta.
-              </p>
-            </div>
+            <div className="rounded-xl bg-[var(--hub-accent)]/15 p-2.5"><Zap className="h-5 w-5 text-[var(--hub-accent)]" /></div>
+            <div><h3 className="font-semibold">Importar do Observe Volleyball</h3><p className="mt-1 text-sm text-[var(--hub-muted)]">Traz fundamentos, IPTV e TGP por atleta, de partidas concluídas ou em andamento. Reimportar atualiza os números.</p></div>
           </div>
         </HubCard>
 
@@ -149,6 +147,7 @@ export function HubHistoryView() {
       {wizardMode && (
         <ImportWizard
           mode={wizardMode}
+          preselectId={wizardMode === "observe" ? preselectId : null}
           onClose={() => setWizardMode(null)}
           onDone={() => {
             setWizardMode(null)

@@ -104,6 +104,15 @@ ${colorConfig
 
 const ChartTooltip = RechartsPrimitive.Tooltip
 
+type ChartPayloadItem = {
+  dataKey?: string | number
+  name?: string | number
+  value?: any
+  color?: string
+  fill?: string
+  payload?: any
+}
+
 function ChartTooltipContent({
   active,
   payload,
@@ -118,8 +127,19 @@ function ChartTooltipContent({
   color,
   nameKey,
   labelKey,
-}: React.ComponentProps<typeof RechartsPrimitive.Tooltip> &
-  React.ComponentProps<'div'> & {
+}: React.ComponentProps<'div'> & {
+    active?: boolean
+    payload?: ChartPayloadItem[]
+    label?: React.ReactNode
+    labelClassName?: string
+    labelFormatter?: (label: any, payload: ChartPayloadItem[]) => React.ReactNode
+    formatter?: (
+      value: any,
+      name: any,
+      item: ChartPayloadItem,
+      index: number,
+      payload: any,
+    ) => React.ReactNode
     hideLabel?: boolean
     hideIndicator?: boolean
     indicator?: 'line' | 'dot' | 'dashed'
@@ -256,8 +276,9 @@ function ChartLegendContent({
   payload,
   verticalAlign = 'bottom',
   nameKey,
-}: React.ComponentProps<'div'> &
-  Pick<RechartsPrimitive.LegendProps, 'payload' | 'verticalAlign'> & {
+}: React.ComponentProps<'div'> & {
+    payload?: ChartPayloadItem[]
+    verticalAlign?: 'top' | 'middle' | 'bottom'
     hideIcon?: boolean
     nameKey?: string
   }) {

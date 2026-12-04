@@ -19,14 +19,14 @@ export interface VolleyModule {
 
 export const VOLLEY_MODULES: VolleyModule[] = [
   {
-    key: "scout-volleyball",
-    title: "Scout Volleyball",
-    tag: "Análise de desempenho",
-    description: "Registro e análise de scout das partidas e fundamentos do time em tempo real.",
-    href: "/scout-volleyball",
-    image: "/images/hub-scout-volleyball.jpg",
-    accent: "#38bdf8",
-    features: ["Tempo real", "Por fundamento", "Sincronização"],
+    key: "observe-volleyball",
+    title: "Observe Volleyball",
+    tag: "Coleta integrada",
+    description: "Dois coletores conectados para ações, origens e destinos da partida.",
+    href: "/observe-volleyball",
+    image: "/images/observe-volleyball-hub.jpg",
+    accent: "#fb923c",
+    features: ["Dois coletores", "Mapeamento", "Histórico"],
   },
   {
     key: "attack-position",
@@ -47,16 +47,6 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     image: "/images/hub-summary-game.jpg",
     accent: "#34d399",
     features: ["Súmula digital", "Estatísticas", "Relatório"],
-  },
-  {
-    key: "scout-video",
-    title: "Scout View IA",
-    tag: "Análise por vídeo",
-    description: "Painel de análise com vídeo e leitura por IA para gerar o scout direto das imagens da partida.",
-    href: "/scout-video",
-    image: "/images/hub-scout-video.jpg",
-    accent: "#a78bfa",
-    features: ["Vídeo + IA", "Por posição", "Relatório"],
   },
   {
     key: "scout-action",

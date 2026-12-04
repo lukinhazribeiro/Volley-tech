@@ -4,11 +4,9 @@ import { useEffect, useRef, useState } from "react"
 import { X, CheckCircle2, AlertTriangle, Loader2, UserPlus, Calendar } from "lucide-react"
 import {
   buildCandidatesFromLocalMatches,
-  buildCandidatesFromVideoMatches,
   buildCandidatesFromActionMatches,
   groupCandidatesByAthlete,
   listLocalImportMatches,
-  listVideoImportMatches,
   listActionImportMatches,
   matchCandidates,
   createAthlete,
@@ -18,27 +16,29 @@ import {
   type ImportableMatch,
 } from "@/lib/hub/data"
 import type { StoredMatch } from "@/lib/scout/match-storage"
-import type { MatchHistoryEntry } from "@/lib/video-scout/history"
 import type { ActionMatch } from "@/lib/scout-action/types"
+import { listMatches as listObserveMatches, listRecords as listObserveRecords, buildObserveCandidates, type ObserveMatch } from "@/lib/observe-volleyball/data"
 import { parseVHA, importVHA } from "@/lib/hub/vha"
 import type { ImportCandidate, MatchResult } from "@/lib/hub/types"
 
-type Mode = "local" | "video" | "action" | "vha"
+type Mode = "local" | "action" | "observe" | "vha"
 type Phase = "loading" | "pick-matches" | "review" | "vha-pick" | "saving" | "done" | "error"
 
 const MODE_LABEL: Record<Mode, string> = {
   local: "Importar do Scout Volleyball",
-  video: "Importar do Scout View IA",
   action: "Importar do Scout Action",
+  observe: "Importar do Observe Volleyball",
   vha: "Importar arquivo .vha",
 }
 
 export function ImportWizard({
   mode,
+  preselectId,
   onClose,
   onDone,
 }: {
   mode: Mode
+  preselectId?: string | null
   onClose: () => void
   onDone: () => void
 }) {
@@ -54,8 +54,8 @@ export function ImportWizard({
 
   // Guarda os dados brutos das partidas para montar os candidatos ao confirmar.
   const localMatchesRef = useRef<StoredMatch[]>([])
-  const videoEntriesRef = useRef<MatchHistoryEntry[]>([])
   const actionMatchesRef = useRef<ActionMatch[]>([])
+  const observeMatchesRef = useRef<ObserveMatch[]>([])
   // Capítulos (um por jogo) de cada atleta, alinhado por índice com `results`.
   const groupsRef = useRef<ImportCandidate[][]>([])
 
@@ -72,10 +72,11 @@ export function ImportWizard({
           const { matches, items } = listActionImportMatches()
           actionMatchesRef.current = matches
           setMatchItems(items)
-        } else {
-          const { entries, items } = await listVideoImportMatches()
-          videoEntriesRef.current = entries
-          setMatchItems(items)
+        } else if (mode === "observe") {
+          const matches = await listObserveMatches()
+          observeMatchesRef.current = matches
+          setMatchItems(matches.map(m => ({ id: m.id, title: `${m.team_a_name} x ${m.team_b_name}`, subtitle: `${new Date(m.created_at).toLocaleDateString("pt-BR")}${m.finished_at ? "" : " · em andamento"}`, hasRoster: [...m.team_a.players, ...m.team_b.players].some(p => p.name?.trim()) })))
+          if (preselectId && matches.some(m => m.id === preselectId)) setSelectedIds(new Set([preselectId]))
         }
         setPhase("pick-matches")
       } catch (e) {
@@ -112,15 +113,17 @@ export function ImportWizard({
       } else if (mode === "action") {
         const selected = actionMatchesRef.current.filter((m) => selectedIds.has(m.id))
         candidates = buildCandidatesFromActionMatches(selected)
+      } else if (mode === "observe") {
+        const selected = observeMatchesRef.current.filter(m => selectedIds.has(m.id))
+        candidates = buildObserveCandidates(selected, (await Promise.all(selected.map(m => listObserveRecords(m.id)))).flat())
       } else {
-        const selected = videoEntriesRef.current.filter((e) => selectedIds.has(e.id))
-        candidates = buildCandidatesFromVideoMatches(selected)
+        candidates = []
       }
 
       if (candidates.length === 0) {
         setError(
-          mode === "video"
-            ? "Os jogos selecionados não têm atletas com nome. Preencha os nomes do elenco no Scout View IA antes de importar."
+          mode === "observe"
+            ? "Os jogos selecionados não têm ações importáveis de atletas com nome. Verifique a formação e os registros no Observe Volleyball."
             : mode === "action"
               ? "Os jogos selecionados não têm atletas com nome ou ações registradas. Cadastre o elenco ao criar o scout no Scout Action."
               : "Os jogos selecionados não têm atletas com nome. Cadastre os nomes do elenco ao configurar a partida no Scout Volleyball.",
@@ -155,7 +158,7 @@ export function ImportWizard({
   async function handleConfirmLocal() {
     setPhase("saving")
     try {
-      const source = mode === "video" ? "scout_video" : mode === "action" ? "scout_action" : "scout_local"
+      const source = mode === "observe" ? "observe_volleyball" : mode === "action" ? "scout_action" : "scout_local"
       // Dedup por nome dentro do próprio lote: garante UMA atleta por nome mesmo
       // quando várias linhas "novas" têm o mesmo nome.
       const createdByName = new Map<string, string>()
@@ -201,11 +204,11 @@ export function ImportWizard({
       }
 
       const originLabel =
-        mode === "video" ? "Scout View IA" : mode === "action" ? "Scout Action" : "Scout Volleyball"
+        mode === "observe" ? "Observe Volleyball" : mode === "action" ? "Scout Action" : "Scout Volleyball"
       await logImport(mode, `${originLabel} (${athletesTouched} atleta(s))`, inserted)
       setSummary(
         inserted > 0
-          ? `${inserted} capítulo(s) adicionado(s) para ${athletesTouched} atleta(s).`
+          ? `${inserted} capítulo(s) adicionado(s) ou atualizado(s) para ${athletesTouched} atleta(s).`
           : "Nada novo para importar — esses scouts já estavam no histórico.",
       )
       setPhase("done")
@@ -265,9 +268,7 @@ export function ImportWizard({
                 <Calendar className="mx-auto mb-3 h-10 w-10 text-[var(--hub-muted)]" />
                 <p className="font-medium text-[var(--hub-text)]">Nenhum jogo salvo encontrado</p>
                 <p className="mt-1 text-sm text-[var(--hub-muted)]">
-                  {mode === "video"
-                    ? "Salve uma análise no Scout View IA para importá-la aqui."
-                    : "Finalize e salve uma partida no Scout Volleyball para importá-la aqui."}
+                  Finalize e salve uma partida no módulo de origem para importá-la aqui.
                 </p>
               </div>
             ) : (

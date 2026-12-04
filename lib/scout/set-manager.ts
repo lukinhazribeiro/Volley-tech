@@ -4,6 +4,7 @@ export interface Set {
   teamBScore: number
   winner?: "A" | "B"
   completedAt?: Date
+  startTime?: Date
 }
 
 export function isSetComplete(teamAScore: number, teamBScore: number): boolean {
