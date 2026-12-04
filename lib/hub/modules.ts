@@ -49,16 +49,6 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     features: ["Súmula digital", "Estatísticas", "Relatório"],
   },
   {
-    key: "scout-video",
-    title: "Scout View IA",
-    tag: "Análise por vídeo",
-    description: "Painel de análise com vídeo e leitura por IA para gerar o scout direto das imagens da partida.",
-    href: "/scout-video",
-    image: "/images/hub-scout-video.jpg",
-    accent: "#a78bfa",
-    features: ["Vídeo + IA", "Por posição", "Relatório"],
-  },
-  {
     key: "scout-action",
     title: "Scout Action",
     tag: "Coleta rápida",

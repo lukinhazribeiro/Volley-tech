@@ -8,7 +8,6 @@ import {
   Activity,
   Target,
   ClipboardCheck,
-  Video,
   Users,
   GitBranch,
   History,
@@ -35,7 +34,6 @@ import { useLanguage } from "@/lib/i18n/provider"
 const MODULE_ICONS: Record<string, LucideIcon> = {
   "attack-position": Target,
   "summary-game": ClipboardCheck,
-  "scout-video": Video,
   gestao: Users,
 }
 

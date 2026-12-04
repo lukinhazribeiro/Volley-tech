@@ -3,7 +3,7 @@
 import { useState } from "react"
 import useSWR from "swr"
 import { useSearchParams } from "next/navigation"
-import { FolderOpen, FileUp, Video, Zap } from "lucide-react"
+import { FolderOpen, FileUp, Zap } from "lucide-react"
 import { listAllEntries, listAthletes } from "@/lib/hub/data"
 import { HubCard, SectionTitle, EmptyState } from "./ui"
 import { ImportWizard } from "./import-wizard"
@@ -18,7 +18,7 @@ export function HubHistoryView() {
   const { data, isLoading, mutate } = useSWR("hub-history", loadHistory)
   const searchParams = useSearchParams()
   const preselectId = searchParams.get("jogo")
-  const [wizardMode, setWizardMode] = useState<"local" | "video" | "action" | "observe" | "vha" | null>(
+  const [wizardMode, setWizardMode] = useState<"local" | "action" | "observe" | "vha" | null>(
     searchParams.get("importar") === "observe" ? "observe" : null,
   )
 
@@ -39,7 +39,7 @@ export function HubHistoryView() {
         <p className="font-mono text-xs uppercase tracking-widest text-[var(--hub-accent)]">Dados</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">Histórico</h1>
         <p className="mt-1 text-sm text-[var(--hub-muted)]">
-          Importe scouts do Scout Volleyball, do Scout Action, do Scout View IA ou arquivos .vha. O histórico
+          Importe scouts do Scout Volleyball, do Scout Action, do Observe Volleyball ou arquivos .vha. O histórico
           original nunca é modificado.
         </p>
       </div>
@@ -69,20 +69,6 @@ export function HubHistoryView() {
               <h3 className="font-semibold">Importar do Scout Action</h3>
               <p className="mt-1 text-sm text-[var(--hub-muted)]">
                 Traz a coleta rápida (TG/TP/TE) por atleta. O IPTV é calculado no modo bruto TP/(TP+TE).
-              </p>
-            </div>
-          </div>
-        </HubCard>
-
-        <HubCard onClick={() => setWizardMode("video")}>
-          <div className="flex items-start gap-3">
-            <div className="rounded-xl bg-[var(--hub-accent)]/15 p-2.5">
-              <Video className="h-5 w-5 text-[var(--hub-accent)]" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Importar do Scout View IA</h3>
-              <p className="mt-1 text-sm text-[var(--hub-muted)]">
-                Lê o histórico das partidas analisadas por vídeo e traz os fundamentos por atleta.
               </p>
             </div>
           </div>
