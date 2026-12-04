@@ -4,13 +4,13 @@ import { migrateLocalPresets, type TeamPreset } from "@/lib/video-scout/team-pre
 import type { ImportCandidate } from "@/lib/hub/types"
 import type { PlayerFundamentals } from "@/lib/hub/stats"
 import { computeTGP } from "@/lib/tgp"
-import { effectiveRecords } from "./scoring"
+import { effectiveRecords, type ScoreAdjustments } from "./scoring"
 import { playerStats } from "./player-stats"
 import type { SetSettings } from "./sets"
 
 export type Side = "A" | "B"
 export type Skill = "passe" | "saque" | "ataque" | "bloqueio" | "defesa" | "levantamento" | "adversario"
-export type ObserveMatch = { id: string; user_id: string; team_a_name: string; team_b_name: string; team_a: TeamConfig; team_b: TeamConfig; created_at: string; finished_at: string | null; set_limit: number; set_targets: number[]; current_set: number; closed_sets: number[] }
+export type ObserveMatch = { id: string; user_id: string; team_a_name: string; team_b_name: string; team_a: TeamConfig; team_b: TeamConfig; created_at: string; finished_at: string | null; set_limit: number; set_targets: number[]; current_set: number; closed_sets: number[]; score_adjustments: ScoreAdjustments }
 export type ObserveRecord = { id: string; user_id: string; match_id: string; collector: "action" | "spatial"; side: Side; set_number: number; skill: Skill; player_number: number | null; player_name: string | null; position: string | null; result: string | null; origin: string | null; destination: number | null; detail: string | null; linked_action_id: string | null; created_at: string }
 export type NewRecord = Omit<ObserveRecord, "id" | "created_at" | "user_id" | "linked_action_id"> 
 
@@ -35,7 +35,7 @@ export async function saveTeamPreset(team: TeamConfig): Promise<void> {
 export async function listMatches(): Promise<ObserveMatch[]> {
   const { data, error } = await createClient().from("observe_matches").select("*").order("created_at", { ascending: false })
   if (error) throw new Error(error.message)
-  return (data ?? []) as ObserveMatch[]
+  return ((data ?? []) as ObserveMatch[]).map(match => ({ ...match, score_adjustments: match.score_adjustments ?? {} }))
 }
 export async function listRecords(matchId: string): Promise<ObserveRecord[]> {
   const client = createClient()
@@ -51,7 +51,7 @@ export async function listRecords(matchId: string): Promise<ObserveRecord[]> {
 export async function createMatch(teamA: TeamConfig, teamB: TeamConfig, sets: SetSettings): Promise<ObserveMatch> {
   const { data, error } = await createClient().from("observe_matches").insert({ user_id: await userId(), team_a_name: teamA.name, team_b_name: teamB.name, team_a: teamA, team_b: teamB, set_limit: sets.set_limit, set_targets: sets.set_targets }).select().single()
   if (error) throw new Error(error.message)
-  return data as ObserveMatch
+  return { ...(data as ObserveMatch), score_adjustments: (data as ObserveMatch).score_adjustments ?? {} }
 }
 export async function addRecord(record: NewRecord) {
   const { error } = await createClient().from("observe_records").insert({ ...record, user_id: await userId() })
@@ -61,7 +61,7 @@ export async function deleteAction(matchId: string, id: string) {
   const { data, error } = await createClient().from("observe_records").delete().eq("match_id", matchId).eq("id", id).eq("collector", "action").select("id")
   if (error || !data?.length) throw new Error("Não foi possível desfazer a ação. Atualize a partida e tente novamente.")
 }
-export async function updateMatch(id: string, changes: Partial<Pick<ObserveMatch, "team_a" | "team_b" | "finished_at" | "current_set" | "closed_sets">>) {
+export async function updateMatch(id: string, changes: Partial<Pick<ObserveMatch, "team_a" | "team_b" | "finished_at" | "current_set" | "closed_sets" | "score_adjustments">>) {
   const { error } = await createClient().from("observe_matches").update(changes).eq("id", id)
   if (error) throw new Error(error.message)
 }

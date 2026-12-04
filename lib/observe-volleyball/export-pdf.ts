@@ -149,7 +149,7 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
   const dateLabel = new Date(match.created_at).toLocaleDateString("pt-BR")
   const finished = Boolean(match.finished_at)
 
-  const setScores = sets.map(set => ({ set, ...matchScore(records, set) }))
+  const setScores = sets.map(set => ({ set, ...matchScore(records, set, match.score_adjustments) }))
   const won = { A: 0, B: 0 }
   for (const s of setScores) {
     if (s.A > s.B) won.A++

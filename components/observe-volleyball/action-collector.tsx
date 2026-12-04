@@ -24,7 +24,7 @@ const choices: Array<{ skill: Skill; label: string; icon: typeof Volleyball; res
 type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean }
 export function ActionCollector({ match, records, setNumber, save, rotate, busy }: Props) {
   const [editing, setEditing] = useState<{ side: Side; team: TeamConfig } | null>(null)
-  const score = matchScore(records, setNumber)
+  const score = matchScore(records, setNumber, match.score_adjustments)
   const [selection, setSelection] = useState<{ side: Side; position: Posicao } | null>(null)
   const [opponentSide, setOpponentSide] = useState<Side>("A")
   const [setterSide, setSetterSide] = useState<Side>("A")

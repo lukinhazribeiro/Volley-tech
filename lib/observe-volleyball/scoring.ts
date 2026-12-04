@@ -15,7 +15,9 @@ export function effectiveRecords(records: ObserveRecord[]): ObserveRecord[] {
   return records.map(record => blockedIds.has(record.id) ? { ...record, result: "erro" } : record)
 }
 
-export function matchScore(records: ObserveRecord[], setNumber?: number): Record<Side, number> {
+export type ScoreAdjustments = Record<string, Record<Side, number>>
+
+export function matchScore(records: ObserveRecord[], setNumber?: number, adjustments?: ScoreAdjustments | null): Record<Side, number> {
   const actions = effectiveRecords(records).filter(r => r.collector === "action")
   const score = { A: 0, B: 0 }
   for (let i = 0; i < actions.length; i++) {
@@ -25,5 +27,13 @@ export function matchScore(records: ObserveRecord[], setNumber?: number): Record
     if (action.result === "ponto") score[action.side]++
     else if (action.result === "erro") score[action.side === "A" ? "B" : "A"]++
   }
-  return score
+  if (!adjustments) return score
+  const adjusted = setNumber === undefined ? Object.values(adjustments) : [adjustments[String(setNumber)]]
+  return adjusted.reduce((total, delta) => ({ A: Math.max(0, total.A + (delta?.A ?? 0)), B: Math.max(0, total.B + (delta?.B ?? 0)) }), score)
+}
+
+// Ajuste manual: guarda só a diferença entre o placar desejado e o calculado pelos registros, sem alterar estatísticas.
+export function adjustmentFor(records: ObserveRecord[], setNumber: number, desired: Record<Side, number>): Record<Side, number> {
+  const base = matchScore(records, setNumber)
+  return { A: desired.A - base.A, B: desired.B - base.B }
 }

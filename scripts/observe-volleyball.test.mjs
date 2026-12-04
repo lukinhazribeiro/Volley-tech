@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { effectiveRecords, matchScore } from "../lib/observe-volleyball/scoring.ts"
+import { adjustmentFor, effectiveRecords, matchScore } from "../lib/observe-volleyball/scoring.ts"
 import { attackDirection } from "../lib/observe-volleyball/attack-directions.ts"
 import { playerStats } from "../lib/observe-volleyball/player-stats.ts"
 import { computeTGP } from "../lib/tgp.ts"
@@ -105,4 +105,17 @@ test("sets: encerrar avança para o próximo set, reabrir volta e a contagem usa
   assert.deepEqual(reopenSetChanges({ ...match, closed_sets: [1, 2], current_set: 3 }, 2), { closed_sets: [1], current_set: 2 })
   const scores = { 1: { A: 25, B: 20 }, 2: { A: 18, B: 25 }, 3: { A: 10, B: 7 } }
   assert.deepEqual(setsWon([1, 2], n => scores[n]), { A: 1, B: 1 })
+})
+
+test("placar: ajuste manual guarda só a diferença por set e não altera as estatísticas", () => {
+  const rows = [action("ataque", "ponto", "A", 1, "adj"), action("ataque", "ponto", "A", 1, "adj"), action("ataque", "ponto", "B", 1, "adj"), action("ataque", "ponto", "B", 2, "adj")]
+  assert.deepEqual(matchScore(rows, 1), { A: 2, B: 1 })
+  const delta = adjustmentFor(rows, 1, { A: 5, B: 0 })
+  assert.deepEqual(delta, { A: 3, B: -1 })
+  const adjustments = { 1: delta }
+  assert.deepEqual(matchScore(rows, 1, adjustments), { A: 5, B: 0 })
+  assert.deepEqual(matchScore(rows, 2, adjustments), { A: 0, B: 1 })
+  assert.deepEqual(matchScore(rows, undefined, adjustments), { A: 5, B: 1 })
+  assert.deepEqual(matchScore(rows, 1, { 1: { A: -9, B: 0 } }), { A: 0, B: 1 })
+  assert.deepEqual(matchScore(rows, 1, null), { A: 2, B: 1 })
 })
