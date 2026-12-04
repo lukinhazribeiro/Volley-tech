@@ -1,10 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import type { NewRecord, ObserveMatch, Side } from "@/lib/observe-volleyball/data"
+import { ArrowRight, ArrowLeftRight, Info, Target, Volleyball } from "lucide-react"
+import type { NewRecord, ObserveMatch, ObserveRecord, Side } from "@/lib/observe-volleyball/data"
 
 const zones = [4, 3, 2, 7, 8, 9, 5, 6, 1]
-export function SpatialCollector({ match, setNumber, save, busy }: { match: ObserveMatch; setNumber: number; save: (r: NewRecord) => Promise<boolean>; busy: boolean }) {
+export function SpatialCollector({ match, setNumber, save, busy, records }: { match: ObserveMatch; setNumber: number; save: (r: NewRecord) => Promise<boolean>; busy: boolean; records: ObserveRecord[] }) {
   const [side, setSide] = useState<Side>("A")
   const [skill, setSkill] = useState<"saque" | "ataque">("saque")
   const [origin, setOrigin] = useState("")
@@ -12,16 +13,22 @@ export function SpatialCollector({ match, setNumber, save, busy }: { match: Obse
   const [detail, setDetail] = useState("")
   const origins = skill === "saque" ? ["P5", "P6", "P1"] : ["P4", "P3", "P2", "P5", "P6", "P1"]
   const details = skill === "saque" ? ["Chão", "Flutuante", "Viagem"] : ["Paralela", "Paragonal", "Diagonal maior", "Diagonal média", "Diagonal curta", "Pingo", "Bloqueio"]
+  const spatial = records.filter(r => r.collector === "spatial" && r.side === side && r.skill === skill)
+  const actions = records.filter(r => r.collector === "action" && r.side === side && r.skill === skill)
   async function submit() {
     if (!origin || !destination || !detail) return
     const ok = await save({ match_id: match.id, collector: "spatial", side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: null, origin, destination, detail })
     if (ok) { setOrigin(""); setDestination(null) }
   }
-  return <div className="flex flex-col gap-5"><div><p className="text-sm font-bold uppercase tracking-wider text-[var(--obs-accent)]">Coletor 2</p><h2 className="text-2xl font-black italic">Mapeamento espacial</h2><p className="muted text-sm">Escolha a equipe, o tipo, a origem e o destino. A associação acontece mesmo quando as coletas chegam em momentos diferentes.</p></div>
-    <div className="flex flex-wrap gap-2">{(["A", "B"] as const).map(s => <button type="button" key={s} className={`button ${side === s ? "active" : ""}`} aria-pressed={side === s} onClick={() => setSide(s)}>{s === "A" ? match.team_a_name : match.team_b_name}</button>)}</div>
-    <div className="flex gap-2">{(["saque", "ataque"] as const).map(s => <button key={s} type="button" className={`button flex-1 uppercase ${skill === s ? "active" : ""}`} aria-pressed={skill === s} onClick={() => { setSkill(s); setOrigin(""); setDestination(null); setDetail("") }}>{s}</button>)}</div>
-    <section className="panel p-4"><h3 className="mb-3 font-bold">{skill === "saque" ? "Tipo de saque" : "Direção ou finalização"}</h3><div className="flex flex-wrap gap-2">{details.map(d => <button type="button" key={d} className={`button text-sm ${detail === d ? "active" : ""}`} aria-pressed={detail === d} onClick={() => setDetail(d)}>{d}</button>)}</div></section>
-    <div className="grid gap-4 md:grid-cols-2"><section className="panel p-4"><h3 className="mb-3 font-bold">Origem <span className="muted text-sm font-normal">· posição de {skill}</span></h3><div className={`court grid ${skill === "saque" ? "grid-cols-3" : "grid-cols-3"} p-1`}>{origins.map(p => <button type="button" key={p} className={`court-cell text-lg font-black ${origin === p ? "selected" : ""}`} aria-pressed={origin === p} onClick={() => setOrigin(p)}>{p}</button>)}</div></section><section className="panel p-4"><h3 className="mb-3 font-bold">Destino <span className="muted text-sm font-normal">· 9 zonas</span></h3><div className="court grid grid-cols-3 p-1">{zones.map(z => <button type="button" key={z} className={`court-cell text-lg font-black ${destination === z ? "selected" : ""}`} aria-pressed={destination === z} onClick={() => setDestination(z)}>{z}</button>)}</div></section></div>
+  return <div className="obs-spatial">
+    <div className="obs-spatial-title"><div><b>OBSERVE<br />VOLLEYBALL</b></div><div><strong>COLETOR 2</strong><span>Mapeamento Espacial</span></div></div>
+    <div className="obs-match-info">Jogo: <strong>{match.team_a_name} × {match.team_b_name}</strong><span>Set: {setNumber}</span></div>
+    <button type="button" className="obs-team-switch" onClick={() => setSide(side === "A" ? "B" : "A")}><ArrowLeftRight size={20} /> Equipe: <strong>{side === "A" ? match.team_a_name : match.team_b_name}</strong></button>
+    <div className="obs-skill-tabs">{(["saque", "ataque"] as const).map(s => <button key={s} type="button" className={skill === s ? "active" : ""} aria-pressed={skill === s} onClick={() => { setSkill(s); setOrigin(""); setDestination(null); setDetail("") }}>{s === "saque" ? <Volleyball size={25} /> : <Target size={25} />}{s}</button>)}</div>
+    <div className="obs-spatial-main"><section className="panel obs-detail"><h3>{skill === "saque" ? "Tipo de Saque" : "Direção ou finalização"}</h3>{details.map(d => <button type="button" key={d} className={`button ${detail === d ? "active" : ""}`} aria-pressed={detail === d} onClick={() => setDetail(d)}>{d}</button>)}</section>
+      <section className="panel obs-mapping"><p className="obs-instruction"><Info size={21} /> Selecione a <b>ORIGEM</b> e depois o <b>DESTINO</b> (zona 4 a 1).</p><div className="obs-maps"><div className="obs-map"><h3>ORIGEM <small>{skill === "saque" ? "(Fundo da Quadra)" : "(Zona de Ataque)"}</small></h3><div className={`obs-map-court origin ${skill}`}><div className="obs-origin-grid">{origins.map(p => <button type="button" key={p} className={origin === p ? "selected" : ""} aria-pressed={origin === p} onClick={() => setOrigin(p)}>{p}</button>)}</div></div></div><ArrowRight className="obs-map-arrow" aria-hidden="true" /><div className="obs-map"><h3>DESTINO <small>(9 Zonas)</small></h3><div className="obs-map-court destination">{zones.map(z => <button type="button" key={z} className={destination === z ? "selected" : ""} aria-pressed={destination === z} onClick={() => setDestination(z)}>{z}</button>)}</div></div></div></section></div>
     <button className="button primary w-full" type="button" disabled={!origin || !destination || !detail || busy} onClick={() => void submit()}>Registrar {skill}</button>
+    <div className="obs-spatial-stats"><section className="panel"><h3>Distribuição por {skill === "saque" ? "Tipo de Saque" : "Direção"}</h3><div className="obs-stat-list">{details.map(name => { const count = spatial.filter(r => r.detail === name).length; return <div key={name}><span>{name}</span><b>{count} ({spatial.length ? Math.round(count / spatial.length * 100) : 0}%)</b></div> })}</div></section><section className="panel"><h3>Distribuição do Destino <small>(9 Zonas)</small></h3><div className="obs-bars">{zones.map(z => { const count = spatial.filter(r => r.destination === z).length; const percent = spatial.length ? Math.round(count / spatial.length * 100) : 0; return <div key={z}><span>{percent}%</span><div className="obs-bar-track"><div style={{ height: `${percent}%` }} /></div><b>{z}</b></div> })}</div></section></div>
+    <div className="obs-totals">{[[skill === "saque" ? "Saques" : "Ataques", spatial.length], ["Pontos", actions.filter(r => r.result === "ponto").length], ["Certos", actions.filter(r => r.result === "certo").length], ["Erros", actions.filter(r => r.result === "erro").length]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
   </div>
 }
