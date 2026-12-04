@@ -22,12 +22,22 @@ type Props = { match: ObserveMatch; setNumber: number; save: (record: NewRecord)
 export function ActionCollector({ match, setNumber, save, rotate, busy }: Props) {
   const [selection, setSelection] = useState<{ side: Side; position: Posicao } | null>(null)
   const [opponentSide, setOpponentSide] = useState<Side>("A")
+  const [setterSide, setSetterSide] = useState<Side>("A")
   const team = selection?.side === "B" ? match.team_b : match.team_a
   const player = selection ? team.players.find(p => p.id === team.formation[selection.position]) : undefined
+  const setterTeam = setterSide === "A" ? match.team_a : match.team_b
+  const setterPosition = (Object.keys(setterTeam.formation) as Posicao[]).find(pos =>
+    setterTeam.players.some(p => p.id === setterTeam.formation[pos] && p.role === "levantador"),
+  )
+  const setter = setterPosition ? setterTeam.players.find(p => p.id === setterTeam.formation[setterPosition]) : undefined
   async function record(skill: Skill, result: string) {
-    if (skill !== "adversario" && (!selection || !player)) return
-    const side = skill === "adversario" ? opponentSide : selection!.side
-    const ok = await save({ match_id: match.id, collector: "action", side, set_number: setNumber, skill, player_number: skill === "adversario" ? null : player!.number, player_name: skill === "adversario" ? null : player!.name, position: skill === "adversario" ? null : selection!.position, result, origin: null, destination: null, detail: null })
+    const isOpponent = skill === "adversario"
+    const autoSetter = skill === "levantamento" && !player
+    const athlete = autoSetter ? setter : player
+    const position = autoSetter ? setterPosition : selection?.position
+    if (!isOpponent && (!athlete || !position)) return
+    const side = isOpponent ? opponentSide : autoSetter ? setterSide : selection!.side
+    const ok = await save({ match_id: match.id, collector: "action", side, set_number: setNumber, skill, player_number: isOpponent ? null : athlete!.number, player_name: isOpponent ? null : athlete!.name, position: isOpponent ? null : position!, result, origin: null, destination: null, detail: null })
     if (ok) setSelection(null)
   }
   return <div className="obs-action">
@@ -40,6 +50,6 @@ export function ActionCollector({ match, setNumber, save, rotate, busy }: Props)
       </div>
     })}</div>
     <div className="obs-rotation">{(["A", "B"] as const).map(side => { const t = side === "A" ? match.team_a : match.team_b; return <button type="button" key={side} className="button" disabled={busy} onClick={() => { setSelection(null); void rotate(side, rotateTeamClockwise(t)) }}>Girar {t.name}</button> })}<span aria-live="polite">{player && selection ? `${team.name} · #${player.number} ${player.name} · ${selection.position}` : "Selecione uma atleta"}</span></div>
-    <div className="obs-action-rows">{choices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label}</strong></div>{row.skill === "adversario" && <select aria-label="Equipe adversária da ação" className="field obs-opponent-select" value={opponentSide} onChange={e => setOpponentSide(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select>}<div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy || (row.skill !== "adversario" && !player)} onClick={() => void record(row.skill, value)}>{label}</button>)}</div></div>)}</div>
+    <div className="obs-action-rows">{choices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label}</strong></div>{row.skill === "adversario" && <select aria-label="Equipe adversária da ação" className="field obs-opponent-select" value={opponentSide} onChange={e => setOpponentSide(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select>}{row.skill === "levantamento" && !player && <select aria-label="Equipe do levantamento automático" className="field obs-opponent-select" value={setterSide} onChange={e => setSetterSide(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select>}<div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy || (row.skill !== "adversario" && !player && !(row.skill === "levantamento" && setter))} onClick={() => void record(row.skill, value)}>{label}</button>)}</div></div>)}</div>
   </div>
 }
