@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { ArrowRight, ArrowLeftRight, Info, Target, Volleyball } from "lucide-react"
 import type { NewRecord, ObserveMatch, ObserveRecord, Side } from "@/lib/observe-volleyball/data"
+import { effectiveRecords } from "@/lib/observe-volleyball/scoring"
 
 const zones = [4, 3, 2, 7, 8, 9, 5, 6, 1]
 export function SpatialCollector({ match, setNumber, save, busy, records }: { match: ObserveMatch; setNumber: number; save: (r: NewRecord) => Promise<boolean>; busy: boolean; records: ObserveRecord[] }) {
@@ -14,7 +15,7 @@ export function SpatialCollector({ match, setNumber, save, busy, records }: { ma
   const origins = skill === "saque" ? ["P5", "P6", "P1"] : ["P4", "P3", "P2", "P5", "P6", "P1"]
   const details = skill === "saque" ? ["Chão", "Flutuante", "Viagem"] : ["Paralela", "Paragonal", "Diagonal maior", "Diagonal média", "Diagonal curta", "Pingo", "Bloqueio"]
   const spatial = records.filter(r => r.collector === "spatial" && r.side === side && r.skill === skill)
-  const actions = records.filter(r => r.collector === "action" && r.side === side && r.skill === skill)
+  const actions = effectiveRecords(records).filter(r => r.collector === "action" && r.side === side && r.skill === skill)
   async function submit() {
     if (!origin || !destination || !detail) return
     const ok = await save({ match_id: match.id, collector: "spatial", side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: null, origin, destination, detail })

@@ -4,6 +4,7 @@ import { migrateLocalPresets, type TeamPreset } from "@/lib/video-scout/team-pre
 import type { ImportCandidate } from "@/lib/hub/types"
 import { errorActions, greatActions, positiveActions, type PlayerFundamentals } from "@/lib/hub/stats"
 import { computeTGP } from "@/lib/tgp"
+import { effectiveRecords } from "./scoring"
 
 export type Side = "A" | "B"
 export type Skill = "passe" | "saque" | "ataque" | "bloqueio" | "defesa" | "levantamento" | "adversario"
@@ -60,6 +61,7 @@ export async function updateMatch(id: string, changes: Partial<Pick<ObserveMatch
 }
 
 export function buildObserveCandidates(matches: ObserveMatch[], records: ObserveRecord[]): ImportCandidate[] {
+  const effective = effectiveRecords(records)
   const candidates: ImportCandidate[] = []
   const blank = (): PlayerFundamentals => {
     const item = () => ({ certo: 0, erro: 0, ponto: 0, total: 0 })
@@ -70,7 +72,7 @@ export function buildObserveCandidates(matches: ObserveMatch[], records: Observe
       const team = side === "A" ? match.team_a : match.team_b
       for (const player of team.players) {
         if (!player.name?.trim()) continue
-        const actions = records.filter(r => r.match_id === match.id && r.side === side && r.collector === "action" && r.player_number === player.number)
+        const actions = effective.filter(r => r.match_id === match.id && r.side === side && r.collector === "action" && r.player_number === player.number)
         const stats = blank()
         for (const action of actions) {
           const key = action.skill === "passe" ? "recepcao" : action.skill
