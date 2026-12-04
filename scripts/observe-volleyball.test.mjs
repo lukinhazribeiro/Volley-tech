@@ -71,8 +71,8 @@ test("planilha detalha fundamentos e calcula TP, TE, TG e TGP", () => {
 
 test("classifica origens e destinos de ataque", () => {
   const cases = {
-    P4: { 1: "Diagonal longa", 5: "Paralela", 6: "Paragonal", 9: "Diagonal média", 2: "Diagonal curta", 3: "Pingo cruzado", 8: "Pingo centralizado", 7: "Pingo paralelo" },
-    P2: { 5: "Diagonal longa", 1: "Paralela", 6: "Paragonal", 7: "Diagonal média", 4: "Diagonal curta", 3: "Pingo cruzado", 8: "Pingo centralizado", 9: "Pingo paralelo" },
+    P4: { 5: "Diagonal longa", 1: "Paralela", 6: "Paragonal", 7: "Diagonal média", 4: "Diagonal curta", 3: "Pingo cruzado", 8: "Pingo centralizado", 9: "Pingo paralelo" },
+    P2: { 1: "Diagonal longa", 5: "Paralela", 6: "Paragonal", 9: "Diagonal média", 2: "Diagonal curta", 3: "Pingo cruzado", 8: "Pingo centralizado", 7: "Pingo paralelo" },
     P3: { 1: "Diagonal longa", 5: "Diagonal longa", 7: "Diagonal média", 9: "Diagonal média", 6: "Paralela", 4: "Pingo lateral", 2: "Pingo lateral", 8: "Pingo centralizado" },
   }
   for (const [origin, zones] of Object.entries(cases)) for (const [zone, label] of Object.entries(zones)) assert.equal(attackDirection(origin, Number(zone)), label)

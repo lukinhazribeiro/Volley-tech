@@ -1,15 +1,15 @@
 "use client"
 
-import { useState } from "react"
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { useId, useState } from "react"
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import type { ObserveMatch, ObserveRecord, Side } from "@/lib/observe-volleyball/data"
 import { matchScore, pointSequence, type ScorePoint } from "@/lib/observe-volleyball/scoring"
 import { setTarget } from "@/lib/observe-volleyball/sets"
 import { Panel } from "./analysis-panels"
+import { HUD_TEAM_COLOR as TEAM_COLOR, HudFrame } from "./hud-frame"
 
-const TEAM_COLOR: Record<Side, string> = { A: "#2494e8", B: "#ff8a00" }
-const GRID = "#375069"
-const AXIS = "#b4c4d1"
+const GRID = "#1e3a5f"
+const AXIS = "#64748b"
 const digits = (value: number) => String(value).padStart(2, "0")
 
 type Reading = { A: number; B: number; side: Side | null; caption: string }
@@ -33,7 +33,17 @@ function scorerCaption(match: ObserveMatch, point: ScorePoint) {
   return point.n === 0 ? "Início do set" : `Ponto ${point.n} · ${point.side === "A" ? match.team_a_name : match.team_b_name}`
 }
 
+function GlowDefs({ id }: { id: string }) {
+  return <defs>
+    {(["A", "B"] as Side[]).map(side => <linearGradient key={side} id={`${id}-fill-${side}`} x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor={TEAM_COLOR[side]} stopOpacity={0.45} /><stop offset="95%" stopColor={TEAM_COLOR[side]} stopOpacity={0.02} /></linearGradient>)}
+    <filter id={`${id}-glow`} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+  </defs>
+}
+
+const axisTick = { fill: AXIS, fontSize: 11, fontFamily: "var(--font-mono), ui-monospace, monospace" }
+
 function SetChart({ match, set, points, adjusted }: { match: ObserveMatch; set: number; points: ScorePoint[]; adjusted: Record<Side, number> }) {
+  const id = useId().replace(/:/g, "")
   const [hover, setHover] = useState<number | null>(null)
   const last = points[points.length - 1]
   const point = points[hover ?? points.length - 1] ?? last
@@ -45,52 +55,60 @@ function SetChart({ match, set, points, adjusted }: { match: ObserveMatch; set: 
   const shown = hover === null && isAdjusted ? { ...reading, A: adjusted.A, B: adjusted.B } : reading
   return <div className="obs-progress-set">
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">Set {set}</h4><span className="muted text-xs">Vai a {target} com 2 de diferença · {last.n} pontos disputados</span></div>
-    <Readout match={match} reading={shown} />
-    <div className="obs-progress-chart" role="img" aria-label={`Evolução do set ${set}: ${match.team_a_name} ${adjusted.A} a ${adjusted.B} ${match.team_b_name}, após ${last.n} pontos disputados`}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={points} margin={{ top: 8, right: 12, bottom: 4, left: -16 }} onMouseMove={state => setHover(hoveredIndex(state))} onMouseLeave={() => setHover(null)}>
-          <CartesianGrid stroke={GRID} strokeDasharray="2 4" />
-          <XAxis dataKey="n" type="number" domain={[0, Math.max(last.n, 10)]} allowDecimals={false} tick={{ fill: AXIS, fontSize: 11 }} stroke={GRID} tickLine={false} />
-          <YAxis domain={[0, top]} allowDecimals={false} tick={{ fill: AXIS, fontSize: 11 }} stroke={GRID} tickLine={false} />
-          {top >= target && <ReferenceLine y={target} stroke={AXIS} strokeDasharray="6 4" label={{ value: `${target}`, fill: AXIS, fontSize: 11, position: "insideTopRight" }} />}
-          <Tooltip content={() => null} cursor={{ stroke: "#f6f8fc", strokeDasharray: "3 3" }} />
-          <Line dataKey="A" name={match.team_a_name} type="stepAfter" stroke={TEAM_COLOR.A} strokeWidth={3} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} isAnimationActive={false} />
-          <Line dataKey="B" name={match.team_b_name} type="stepAfter" stroke={TEAM_COLOR.B} strokeWidth={3} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <HudFrame>
+      <Readout match={match} reading={shown} />
+      <div className="obs-progress-chart" role="img" aria-label={`Evolução do set ${set}: ${match.team_a_name} ${adjusted.A} a ${adjusted.B} ${match.team_b_name}, após ${last.n} pontos disputados`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={points} margin={{ top: 10, right: 12, bottom: 4, left: -16 }} onMouseMove={state => setHover(hoveredIndex(state))} onMouseLeave={() => setHover(null)}>
+            <GlowDefs id={id} />
+            <CartesianGrid stroke={GRID} strokeDasharray="2 6" strokeOpacity={0.8} />
+            <XAxis dataKey="n" type="number" domain={[0, Math.max(last.n, 10)]} allowDecimals={false} tick={axisTick} stroke={GRID} tickLine={false} />
+            <YAxis domain={[0, top]} allowDecimals={false} tick={axisTick} axisLine={false} tickLine={false} />
+            {top >= target && <ReferenceLine y={target} stroke="#94a3b8" strokeDasharray="6 4" strokeOpacity={0.7} label={{ value: `${target}`, fill: "#94a3b8", fontSize: 11, position: "insideTopRight" }} />}
+            <Tooltip content={() => null} cursor={{ stroke: "#475569", strokeWidth: 1 }} />
+            {(["A", "B"] as Side[]).map(side => <Area key={side} dataKey={side} name={side === "A" ? match.team_a_name : match.team_b_name} type="stepAfter" stroke={TEAM_COLOR[side]} strokeWidth={3} fill={`url(#${id}-fill-${side})`} style={{ filter: `url(#${id}-glow)` }} dot={false} activeDot={{ r: 6, fill: TEAM_COLOR[side], stroke: "#0f172a", strokeWidth: 2 }} isAnimationActive={false} />)}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </HudFrame>
   </div>
 }
 
-type LeadRow = { x: number; lead: number; A: number; B: number; side: Side | null; set: number }
+type LeadRow = { x: number; lead: number; up: number; down: number; A: number; B: number; side: Side | null; set: number }
 
 function LeadChart({ match, sets }: { match: ObserveMatch; sets: { set: number; points: ScorePoint[] }[] }) {
+  const id = useId().replace(/:/g, "")
   const [hover, setHover] = useState<number | null>(null)
-  const rows: LeadRow[] = [{ x: 0, lead: 0, A: 0, B: 0, side: null, set: sets[0].set }]
+  const makeRow = (x: number, A: number, B: number, side: Side | null, set: number): LeadRow => ({ x, lead: A - B, up: Math.max(A - B, 0), down: Math.min(A - B, 0), A, B, side, set })
+  const rows: LeadRow[] = [makeRow(0, 0, 0, null, sets[0].set)]
   const boundaries: { x: number; set: number }[] = []
   for (const { set, points } of sets) {
     if (rows.length > 1) boundaries.push({ x: rows.length - 1, set })
-    for (const point of points.slice(1)) rows.push({ x: rows.length, lead: point.A - point.B, A: point.A, B: point.B, side: point.side, set })
+    for (const point of points.slice(1)) rows.push(makeRow(rows.length, point.A, point.B, point.side, set))
   }
   const span = Math.max(...rows.map(row => Math.abs(row.lead)), 5)
   const row = rows[hover ?? rows.length - 1]
   const reading: Reading = { A: row.A, B: row.B, side: row.side, caption: row.x === 0 ? "Início do jogo" : `Set ${row.set} · ${row.side === "A" ? match.team_a_name : match.team_b_name} pontua` }
   return <div className="obs-progress-set">
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">Jogo completo</h4><span className="muted text-xs">Acima de zero, {match.team_a_name} vence o set; abaixo, {match.team_b_name}</span></div>
-    <Readout match={match} reading={reading} />
-    <div className="obs-progress-chart" role="img" aria-label={`Vantagem de pontos ao longo do jogo, ${rows.length - 1} pontos disputados em ${sets.length} sets`}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 4, left: -16 }} onMouseMove={state => setHover(hoveredIndex(state))} onMouseLeave={() => setHover(null)}>
-          <CartesianGrid stroke={GRID} strokeDasharray="2 4" />
-          <XAxis dataKey="x" type="number" domain={[0, Math.max(rows.length - 1, 10)]} allowDecimals={false} tick={{ fill: AXIS, fontSize: 11 }} stroke={GRID} tickLine={false} />
-          <YAxis domain={[-span, span]} allowDecimals={false} tickFormatter={value => (value > 0 ? `+${value}` : String(value))} tick={{ fill: AXIS, fontSize: 11 }} stroke={GRID} tickLine={false} />
-          <ReferenceLine y={0} stroke={AXIS} />
-          {boundaries.map(boundary => <ReferenceLine key={boundary.set} x={boundary.x} stroke={AXIS} strokeDasharray="6 4" label={{ value: `Set ${boundary.set}`, fill: AXIS, fontSize: 11, position: "insideTopLeft" }} />)}
-          <Tooltip content={() => null} cursor={{ stroke: "#f6f8fc", strokeDasharray: "3 3" }} />
-          <Line dataKey="lead" type="stepAfter" stroke="#f6f8fc" strokeWidth={2} isAnimationActive={false} dot={({ cx, cy, payload, index }: { cx?: number; cy?: number; payload?: LeadRow; index?: number }) => payload?.side && cx !== undefined && cy !== undefined ? <circle key={index} cx={cx} cy={cy} r={2.5} fill={TEAM_COLOR[payload.side]} /> : <g key={index} />} activeDot={{ r: 5, strokeWidth: 0, fill: "#f6f8fc" }} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <HudFrame>
+      <Readout match={match} reading={reading} />
+      <div className="obs-progress-chart" role="img" aria-label={`Vantagem de pontos ao longo do jogo, ${rows.length - 1} pontos disputados em ${sets.length} sets`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={rows} margin={{ top: 10, right: 12, bottom: 4, left: -16 }} onMouseMove={state => setHover(hoveredIndex(state))} onMouseLeave={() => setHover(null)}>
+            <GlowDefs id={id} />
+            <CartesianGrid stroke={GRID} strokeDasharray="2 6" strokeOpacity={0.8} />
+            <XAxis dataKey="x" type="number" domain={[0, Math.max(rows.length - 1, 10)]} allowDecimals={false} tick={axisTick} stroke={GRID} tickLine={false} />
+            <YAxis domain={[-span, span]} allowDecimals={false} tickFormatter={value => (value > 0 ? `+${value}` : String(value))} tick={axisTick} axisLine={false} tickLine={false} />
+            <ReferenceLine y={0} stroke="#94a3b8" strokeOpacity={0.8} />
+            {boundaries.map(boundary => <ReferenceLine key={boundary.set} x={boundary.x} stroke="#94a3b8" strokeDasharray="6 4" strokeOpacity={0.7} label={{ value: `Set ${boundary.set}`, fill: "#94a3b8", fontSize: 11, position: "insideTopLeft" }} />)}
+            <Tooltip content={() => null} cursor={{ stroke: "#475569", strokeWidth: 1 }} />
+            <Area dataKey="up" type="stepAfter" stroke={TEAM_COLOR.A} strokeWidth={3} fill={`url(#${id}-fill-A)`} style={{ filter: `url(#${id}-glow)` }} dot={false} activeDot={false} isAnimationActive={false} />
+            <Area dataKey="down" type="stepAfter" stroke={TEAM_COLOR.B} strokeWidth={3} fill={`url(#${id}-fill-B)`} style={{ filter: `url(#${id}-glow)` }} dot={false} activeDot={false} isAnimationActive={false} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </HudFrame>
   </div>
 }
 

@@ -5,7 +5,9 @@ import { ArrowRight, ArrowLeftRight, Info, Target, Volleyball } from "lucide-rea
 import type { NewRecord, ObserveMatch, ObserveRecord, Side } from "@/lib/observe-volleyball/data"
 import { effectiveRecords } from "@/lib/observe-volleyball/scoring"
 
-const zones = [4, 3, 2, 7, 8, 9, 5, 6, 1]
+import { destinationZones } from "@/lib/observe-volleyball/attack-directions"
+
+const zones = destinationZones
 export function SpatialCollector({ match, setNumber, save, busy, records }: { match: ObserveMatch; setNumber: number; save: (r: NewRecord) => Promise<boolean>; busy: boolean; records: ObserveRecord[] }) {
   const [side, setSide] = useState<Side>("A")
   const [skill, setSkill] = useState<"saque" | "ataque">("saque")

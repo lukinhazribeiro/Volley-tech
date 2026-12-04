@@ -4,7 +4,9 @@ import { Activity, BarChart3, CheckCircle2, MapPin, Target, Volleyball } from "l
 import type { ObserveRecord, Skill } from "@/lib/observe-volleyball/data"
 import { AttackDirectionCourt } from "./attack-direction-court"
 
-const zones = [4, 3, 2, 7, 8, 9, 5, 6, 1]
+import { destinationZones } from "@/lib/observe-volleyball/attack-directions"
+
+const zones = destinationZones
 const names: Record<Skill, string> = { passe: "Passe (recepção)", saque: "Saque", ataque: "Ataque", bloqueio: "Bloqueio", defesa: "Defesa", levantamento: "Levantamento", adversario: "Adversário" }
 const labels: Record<string, string> = { A: "A", B: "B", C: "C", certo: "Certo", ponto: "Ponto", erro: "Erro", AT: "AT", VL: "VL", CO: "CO", P: "Ponta", M: "Meio", O: "Oposto", F: "Fundo", S: "Segunda" }
 const percent = (part: number, total: number) => total ? `${Math.round(part / total * 100)}%` : "—"

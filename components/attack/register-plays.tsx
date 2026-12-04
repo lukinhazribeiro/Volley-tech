@@ -29,6 +29,7 @@ import { exportToPDF, buildAttackReportHTML } from "@/lib/attack/export-pdf"
 import { ExportPdfMenu } from "@/components/attack/export-pdf-menu"
 import { LastPlaysPanel } from "@/components/attack/last-plays-panel"
 import { SetterComparisonChart } from "@/components/attack/distribution-charts"
+import { AttackCourt } from "@/components/attack/attack-court"
 
 const today = () => new Date().toLocaleDateString("pt-BR")
 
@@ -904,87 +905,7 @@ function TeamStatsView({
               </div>
             )}
 
-            <div className="flex justify-center" style={{ perspective: "800px" }}>
-              <div style={{ transform: "rotateX(45deg) rotateZ(0deg)", transformStyle: "preserve-3d" }}>
-                <svg
-                  viewBox="0 0 200 220"
-                  className="w-full max-w-xs rounded-lg"
-                  style={{ filter: "drop-shadow(0 20px 30px rgba(0,0,0,0.3))" }}
-                >
-                  <defs>
-                    <linearGradient id="courtGradientA" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" style={{ stopColor: "#f5f0dc", stopOpacity: 1 }} />
-                      <stop offset="100%" style={{ stopColor: "#e8e0c0", stopOpacity: 1 }} />
-                    </linearGradient>
-                    <filter id="shadow3D" x="-20%" y="-20%" width="140%" height="140%">
-                      <feDropShadow dx="3" dy="3" stdDeviation="2" floodOpacity="0.3" />
-                    </filter>
-                  </defs>
-
-                  <rect x="5" y="5" width="190" height="210" fill="url(#courtGradientA)" stroke="#1e3a5f" strokeWidth="3" rx="2" />
-                  <rect x="5" y="20" width="190" height="10" fill="#1e3a5f" />
-                  <line x1="5" y1="25" x2="195" y2="25" stroke="#fff" strokeWidth="1" strokeDasharray="2,2" />
-                  <text x="100" y="15" textAnchor="middle" fontSize="9" fill="#1e3a5f" fontWeight="bold">
-                    REDE
-                  </text>
-
-                  <circle cx="20" cy="25" r="10" fill="#1e40af" filter="url(#shadow3D)" />
-                  <text x="20" y="29" textAnchor="middle" fontSize="8" fill="#fff" fontWeight="bold">
-                    P2
-                  </text>
-                  <circle cx="100" cy="25" r="10" fill="#1e40af" filter="url(#shadow3D)" />
-                  <text x="100" y="29" textAnchor="middle" fontSize="8" fill="#fff" fontWeight="bold">
-                    P3
-                  </text>
-                  <circle cx="180" cy="25" r="10" fill="#1e40af" filter="url(#shadow3D)" />
-                  <text x="180" y="29" textAnchor="middle" fontSize="8" fill="#fff" fontWeight="bold">
-                    P4
-                  </text>
-
-                  <line x1="5" y1="75" x2="195" y2="75" stroke="#1e3a5f" strokeWidth="2" strokeDasharray="8,4" />
-                  <text x="10" y="85" fontSize="6" fill="#64748b">
-                    3m
-                  </text>
-
-                  <circle cx="20" cy="190" r="6" fill="#94a3b8" opacity="0.5" />
-                  <text x="20" y="193" textAnchor="middle" fontSize="7" fill="#1e3a5f" fontWeight="bold">
-                    P5
-                  </text>
-                  <circle cx="100" cy="190" r="6" fill="#94a3b8" opacity="0.5" />
-                  <text x="100" y="193" textAnchor="middle" fontSize="7" fill="#1e3a5f" fontWeight="bold">
-                    P6
-                  </text>
-                  <circle cx="180" cy="190" r="6" fill="#94a3b8" opacity="0.5" />
-                  <text x="180" y="193" textAnchor="middle" fontSize="7" fill="#1e3a5f" fontWeight="bold">
-                    P1
-                  </text>
-
-                  {courtLines.map((attack, i) => {
-                    const midX = (attack.line.startX + attack.line.endX) / 2
-                    const midY = (attack.line.startY + 20 + attack.line.endY) / 2
-                    const color = attackLineColors[attack.attackType as AttackType]
-                    return (
-                      <g key={i}>
-                        <line
-                          x1={attack.line.startX}
-                          y1={attack.line.startY + 20}
-                          x2={attack.line.endX}
-                          y2={attack.line.endY}
-                          stroke={color}
-                          strokeWidth={Math.max(3, attack.percentage / 8)}
-                          opacity="0.85"
-                          strokeLinecap="round"
-                        />
-                        <circle cx={midX} cy={midY} r="12" fill={color} filter="url(#shadow3D)" />
-                        <text x={midX} y={midY + 4} textAnchor="middle" fontSize="9" fill="#fff" fontWeight="bold">
-                          {attack.percentage}%
-                        </text>
-                      </g>
-                    )
-                  })}
-                </svg>
-              </div>
-            </div>
+            <AttackCourt lines={courtLines} />
 
             <div className="flex flex-wrap justify-center gap-2 mt-3">
               {courtLegend.map((item) => (

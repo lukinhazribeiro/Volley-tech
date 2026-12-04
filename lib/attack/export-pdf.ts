@@ -90,9 +90,12 @@ function renderCourtSvg(group: PositionAttackGroup): string {
         <circle cx="100" cy="25" r="9" fill="#1e40af" /><text x="100" y="28.5" text-anchor="middle" font-size="8" fill="#fff" font-weight="bold">P3</text>
         <circle cx="180" cy="25" r="9" fill="#1e40af" /><text x="180" y="28.5" text-anchor="middle" font-size="8" fill="#fff" font-weight="bold">P4</text>
         <line x1="5" y1="75" x2="195" y2="75" stroke="#1e3a5f" stroke-width="1.5" stroke-dasharray="8,4" />
-        <circle cx="20" cy="190" r="6" fill="#94a3b8" opacity="0.5" /><text x="20" y="193" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">P5</text>
-        <circle cx="100" cy="190" r="6" fill="#94a3b8" opacity="0.5" /><text x="100" y="193" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">P6</text>
-        <circle cx="180" cy="190" r="6" fill="#94a3b8" opacity="0.5" /><text x="180" y="193" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">P1</text>
+        <circle cx="36.7" cy="48" r="6" fill="#94a3b8" opacity="0.5" /><text x="36.7" y="51" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">4</text>
+        <circle cx="100" cy="48" r="6" fill="#94a3b8" opacity="0.5" /><text x="100" y="51" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">3</text>
+        <circle cx="163.3" cy="48" r="6" fill="#94a3b8" opacity="0.5" /><text x="163.3" y="51" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">2</text>
+        <circle cx="36.7" cy="205" r="6" fill="#94a3b8" opacity="0.5" /><text x="36.7" y="208" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">5</text>
+        <circle cx="100" cy="205" r="6" fill="#94a3b8" opacity="0.5" /><text x="100" y="208" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">6</text>
+        <circle cx="163.3" cy="205" r="6" fill="#94a3b8" opacity="0.5" /><text x="163.3" y="208" text-anchor="middle" font-size="7" fill="#1e3a5f" font-weight="bold">1</text>
         ${lines}
       </svg>
       <div style="text-align:center;margin-top:6px">${legend}</div>
