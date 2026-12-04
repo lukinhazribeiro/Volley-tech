@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client"
 import type { TeamConfig } from "@/lib/video-scout/match"
+import { migrateLocalPresets, type TeamPreset } from "@/lib/video-scout/team-presets"
 import type { ImportCandidate } from "@/lib/hub/types"
 import { errorActions, greatActions, positiveActions, type PlayerFundamentals } from "@/lib/hub/stats"
 import { computeTGP } from "@/lib/tgp"
@@ -14,6 +15,19 @@ async function userId() {
   const { data, error } = await createClient().auth.getUser()
   if (error || !data.user) throw new Error("Sessão expirada. Entre novamente para continuar.")
   return data.user.id
+}
+export async function listTeamPresets(): Promise<TeamPreset[]> {
+  const owner = await userId()
+  await migrateLocalPresets()
+  const { data, error } = await createClient().from("vs_team_presets").select("id, name, team, saved_at").eq("user_id", owner).order("saved_at", { ascending: false })
+  if (error) throw new Error("Verifique sua conexão e tente novamente.")
+  return (data ?? []).map(row => ({ id: row.id, name: row.name, team: row.team, savedAt: new Date(row.saved_at).getTime() }))
+}
+export async function saveTeamPreset(team: TeamConfig): Promise<void> {
+  const owner = await userId()
+  const { side: _side, ...configuration } = team
+  const { error } = await createClient().from("vs_team_presets").insert({ user_id: owner, name: team.name.trim(), team: configuration })
+  if (error) throw new Error("Não foi possível salvar a equipe. Verifique sua conexão e tente novamente.")
 }
 export async function listMatches(): Promise<ObserveMatch[]> {
   const { data, error } = await createClient().from("observe_matches").select("*").order("created_at", { ascending: false })
