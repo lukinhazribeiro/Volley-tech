@@ -7,20 +7,24 @@ import { COURT_BLUE, COURT_ORANGE, CourtChip, PerspectiveCourt, ZONE_COLUMNS, pr
 import { HudFrame } from "./hud-frame"
 
 // Vista do atacante: P2 à esquerda enfrenta a zona 4 e P4 à direita enfrenta a zona 2.
-const origins: Record<string, [number, number]> = { P2: [0.1, 0], P3: [0.5, 0], P4: [0.9, 0], P1: [0.1, -0.14], P6: [0.5, -0.14], P5: [0.9, -0.14] }
+// Origens com a mesma regra de destino ficam juntas: P2/P1, P3/P6 e P4/P5.
+const originGroups: Record<string, string> = { P2: "P2/P1", P1: "P2/P1", P3: "P3/P6", P6: "P3/P6", P4: "P4/P5", P5: "P4/P5" }
+const origins: Record<string, [number, number]> = { "P2/P1": [0.1, 0], "P3/P6": [0.5, 0], "P4/P5": [0.9, 0] }
 const zoneRows: Record<number, number> = { 4: 0.17, 3: 0.17, 2: 0.17, 7: 0.5, 8: 0.5, 9: 0.5, 5: 0.83, 6: 0.83, 1: 0.83 }
 const zones: CourtZone[] = Object.entries(zoneRows).map(([zone, v]) => ({ zone: Number(zone), u: ZONE_COLUMNS[Number(zone)], v }))
 
 export function AttackDirectionCourt({ spatial }: { spatial: ObserveRecord[] }) {
   const [origin, setOrigin] = useState("Todas")
-  const available = Object.keys(origins).filter(position => spatial.some(r => r.origin === position && r.destination !== null))
+  const groupOf = (position: string | null) => (position ? originGroups[position] ?? null : null)
+  const available = Object.keys(origins).filter(group => spatial.some(r => groupOf(r.origin) === group && r.destination !== null))
   const paths = new Map<string, { origin: string; destination: number; count: number }>()
   for (const row of spatial) {
-    if (!row.origin || !origins[row.origin] || row.destination === null || !(row.destination in zoneRows) || (origin !== "Todas" && row.origin !== origin)) continue
-    const key = `${row.origin}-${row.destination}`
+    const group = groupOf(row.origin)
+    if (!group || row.destination === null || !(row.destination in zoneRows) || (origin !== "Todas" && group !== origin)) continue
+    const key = `${group}-${row.destination}`
     const path = paths.get(key)
     if (path) path.count++
-    else paths.set(key, { origin: row.origin, destination: row.destination, count: 1 })
+    else paths.set(key, { origin: group, destination: row.destination, count: 1 })
   }
   const entries = Array.from(paths.values()).sort((a, b) => b.count - a.count || a.origin.localeCompare(b.origin) || a.destination - b.destination)
   const total = entries.reduce((sum, entry) => sum + entry.count, 0)
@@ -44,13 +48,13 @@ export function AttackDirectionCourt({ spatial }: { spatial: ObserveRecord[] }) 
                 <CourtChip x={(x1 + x2) / 2} y={(y1 + y2) / 2} r={11} label={`${share(entry.count)}%`} fill={color} stroke="#fff" fontSize={8.5} />
               </g>
             })}
-            {Object.entries(origins).map(([position, [u, v]]) => { const [x, y] = projectCourt(u, v); return <CourtChip key={position} x={x} y={y} r={10} label={position} fill="#1d4ed8" stroke="#bfdbfe" fontSize={8.5} /> })}
+            {Object.entries(origins).map(([position, [u, v]]) => { const [x, y] = projectCourt(u, v); return <CourtChip key={position} x={x} y={y} r={14} label={position} fill="#1d4ed8" stroke="#bfdbfe" fontSize={7.5} /> })}
           </>}
         </PerspectiveCourt>
       </div>
       {entries.length > 0 && <ul className="m-0 flex list-none flex-wrap justify-center gap-2 p-0" aria-label="Legenda das trajetórias">{entries.map(entry => <li key={`${entry.origin}-${entry.destination}`} className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-900"><span className="inline-block size-3 rounded-full" style={{ backgroundColor: colorOf(entry.count) }} />{attackDirection(entry.origin, entry.destination) ?? "Não classificado"}: {entry.count} ({share(entry.count)}%)</li>)}</ul>}
     </HudFrame>
-    <p className="obs-caption">Vista do atacante: a P2 enfrenta a zona 4 e a P4 enfrenta a zona 2. A espessura indica a quantidade de ataques; a trajetória mais usada fica em laranja.</p>
+    <p className="obs-caption">Vista do atacante: a P2 enfrenta a zona 4 e a P4 enfrenta a zona 2. As origens P2/P1, P3/P6 e P4/P5 seguem a mesma regra de destino e ficam juntas. A espessura indica a quantidade de ataques; a trajetória mais usada fica em laranja.</p>
     {entries.length ? <div className="obs-table-scroll"><table className="obs-data-table"><thead><tr><th>Origem → zona</th><th>Direção</th><th>Qtd.</th></tr></thead><tbody>{entries.map(entry => <tr key={`${entry.origin}-${entry.destination}`}><th>{entry.origin} → {entry.destination}</th><td>{attackDirection(entry.origin, entry.destination) ?? "Não classificado"}</td><td>{entry.count}</td></tr>)}</tbody></table></div> : <p className="obs-empty">Nenhuma trajetória para esta origem.</p>}
   </div>
 }

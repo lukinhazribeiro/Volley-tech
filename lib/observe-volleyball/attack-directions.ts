@@ -22,6 +22,9 @@ const middle: Partial<Record<number, AttackDirection>> = {
 
 export function attackDirection(origin: string | null, destination: number | null): AttackDirection | null {
   if (destination === null) return null
+  if (origin === "P4/P5") origin = "P4"
+  else if (origin === "P2/P1") origin = "P2"
+  else if (origin === "P3/P6") origin = "P3"
   if (origin === "P4" || origin === "P5") return leftSide[destination] ?? null
   if (origin === "P2" || origin === "P1") return rightSide[destination] ?? null
   if (origin === "P3" || origin === "P6") return middle[destination] ?? null
