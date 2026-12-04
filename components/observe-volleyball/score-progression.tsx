@@ -6,7 +6,8 @@ import type { ObserveMatch, ObserveRecord, Side } from "@/lib/observe-volleyball
 import { matchScore, pointSequence, type ScorePoint } from "@/lib/observe-volleyball/scoring"
 import { setTarget } from "@/lib/observe-volleyball/sets"
 import { Panel } from "./analysis-panels"
-import { HUD_TEAM_COLOR as TEAM_COLOR, HudFrame } from "./hud-frame"
+import { HUD_TEAM_COLOR as TEAM_COLOR } from "./hud-frame"
+import { PhoneFrame } from "./phone-frame"
 
 const GRID = "#1e3a5f"
 const AXIS = "#64748b"
@@ -53,9 +54,7 @@ function SetChart({ match, set, points, adjusted }: { match: ObserveMatch; set: 
   const isAdjusted = adjusted.A !== last.A || adjusted.B !== last.B
   const reading: Reading = { A: point.A, B: point.B, side: point.side, caption: hover === null && isAdjusted ? "Placar ajustado manualmente" : scorerCaption(match, point) }
   const shown = hover === null && isAdjusted ? { ...reading, A: adjusted.A, B: adjusted.B } : reading
-  return <div className="obs-progress-set">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">Set {set}</h4><span className="muted text-xs">Vai a {target} com 2 de diferença · {last.n} pontos disputados</span></div>
-    <HudFrame>
+  return <PhoneFrame title={`Set ${set}`} subtitle={`Vai a ${target} com 2 de diferença`} status={`${last.n} pts`}>
       <Readout match={match} reading={shown} />
       <div className="obs-progress-chart" role="img" aria-label={`Evolução do set ${set}: ${match.team_a_name} ${adjusted.A} a ${adjusted.B} ${match.team_b_name}, após ${last.n} pontos disputados`}>
         <ResponsiveContainer width="100%" height="100%">
@@ -70,8 +69,7 @@ function SetChart({ match, set, points, adjusted }: { match: ObserveMatch; set: 
           </AreaChart>
         </ResponsiveContainer>
       </div>
-    </HudFrame>
-  </div>
+  </PhoneFrame>
 }
 
 type LeadRow = { x: number; lead: number; up: number; down: number; A: number; B: number; side: Side | null; set: number }
@@ -89,9 +87,7 @@ function LeadChart({ match, sets }: { match: ObserveMatch; sets: { set: number; 
   const span = Math.max(...rows.map(row => Math.abs(row.lead)), 5)
   const row = rows[hover ?? rows.length - 1]
   const reading: Reading = { A: row.A, B: row.B, side: row.side, caption: row.x === 0 ? "Início do jogo" : `Set ${row.set} · ${row.side === "A" ? match.team_a_name : match.team_b_name} pontua` }
-  return <div className="obs-progress-set">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-bold">Jogo completo</h4><span className="muted text-xs">Acima de zero, {match.team_a_name} vence o set; abaixo, {match.team_b_name}</span></div>
-    <HudFrame>
+  return <PhoneFrame title="Jogo completo" subtitle={`Acima de zero, ${match.team_a_name} vence o set; abaixo, ${match.team_b_name}`} status={`${rows.length - 1} pts`}>
       <Readout match={match} reading={reading} />
       <div className="obs-progress-chart" role="img" aria-label={`Vantagem de pontos ao longo do jogo, ${rows.length - 1} pontos disputados em ${sets.length} sets`}>
         <ResponsiveContainer width="100%" height="100%">
@@ -108,8 +104,7 @@ function LeadChart({ match, sets }: { match: ObserveMatch; sets: { set: number; 
           </AreaChart>
         </ResponsiveContainer>
       </div>
-    </HudFrame>
-  </div>
+  </PhoneFrame>
 }
 
 export function ScoreProgression({ match, records, setNumber }: { match: ObserveMatch; records: ObserveRecord[]; setNumber: string }) {
@@ -118,7 +113,7 @@ export function ScoreProgression({ match, records, setNumber }: { match: Observe
   const sets = setNumbers.map(set => ({ set, points: pointSequence(records, set) })).filter(({ points }) => points.length > 1)
   return <Panel title="Evolução do placar">
     <p className="obs-caption">{setNumber === "all" ? "Cada degrau é um ponto marcado. Passe o dedo ou o mouse sobre o gráfico para ver o placar naquele momento." : "Cada degrau é um ponto marcado no set. Passe o dedo ou o mouse sobre o gráfico para ver o placar naquele momento."}</p>
-    <div className="flex flex-col gap-5">
+    <div className="obs-phone-row">
       {sets.map(({ set, points }) => <SetChart key={set} match={match} set={set} points={points} adjusted={matchScore(records, set, match.score_adjustments)} />)}
       {setNumber === "all" && sets.length > 0 && <LeadChart match={match} sets={sets} />}
       {!sets.length && <p className="obs-empty">Nenhum ponto registrado.</p>}
