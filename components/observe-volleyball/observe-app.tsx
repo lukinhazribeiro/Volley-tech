@@ -10,6 +10,7 @@ import { MatchSetup } from "./match-setup"
 import { ActionCollector } from "./action-collector"
 import { SpatialCollector } from "./spatial-collector"
 import { Monitor } from "./monitor"
+import { appendPairedRecord } from "@/lib/observe-volleyball/pair-records"
 import "./observe.css"
 
 type Tab = "action" | "spatial" | "monitor"
@@ -41,11 +42,7 @@ export function ObserveApp() {
     if (previewMatch) {
       setPreviewRecords(current => {
         const item: ObserveRecord = { ...record, id: crypto.randomUUID(), user_id: "", linked_action_id: null, created_at: new Date().toISOString() }
-        const linkedIds = new Set(current.map(r => r.linked_action_id).filter(Boolean))
-        const partner = current.find(r => r.collector !== item.collector && r.side === item.side && r.set_number === item.set_number && r.skill === item.skill && (item.skill === "saque" || item.skill === "ataque") && (r.collector === "action" ? !linkedIds.has(r.id) : !r.linked_action_id))
-        if (!partner) return [...current, item]
-        if (item.collector === "spatial") return [...current, { ...item, linked_action_id: partner.id }]
-        return [...current.map(r => r.id === partner.id ? { ...r, linked_action_id: item.id } : r), item]
+        return appendPairedRecord(current, item)
       })
       return true
     }

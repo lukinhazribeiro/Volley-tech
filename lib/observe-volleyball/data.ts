@@ -2,9 +2,10 @@ import { createClient } from "@/lib/supabase/client"
 import type { TeamConfig } from "@/lib/video-scout/match"
 import { migrateLocalPresets, type TeamPreset } from "@/lib/video-scout/team-presets"
 import type { ImportCandidate } from "@/lib/hub/types"
-import { errorActions, greatActions, positiveActions, type PlayerFundamentals } from "@/lib/hub/stats"
+import type { PlayerFundamentals } from "@/lib/hub/stats"
 import { computeTGP } from "@/lib/tgp"
 import { effectiveRecords } from "./scoring"
+import { playerStats } from "./player-stats"
 
 export type Side = "A" | "B"
 export type Skill = "passe" | "saque" | "ataque" | "bloqueio" | "defesa" | "levantamento" | "adversario"
@@ -84,7 +85,7 @@ export function buildObserveCandidates(matches: ObserveMatch[], records: Observe
           else bucket.certo++
         }
         if (!Object.values(stats).some(s => s.total)) continue
-        const tp = positiveActions(stats), te = errorActions(stats), tg = greatActions(stats)
+        const { tp, te, tg } = playerStats(actions, player.number)
         candidates.push({ fullName: player.name.trim(), team: team.name, category: "", position: player.role ?? "", playerNumber: player.number, competition: `${match.team_a_name} x ${match.team_b_name}`, season: new Date(match.created_at).getFullYear().toString(), matchDate: match.created_at.slice(0, 10), stats, tgp: tp + te ? computeTGP({ tp, te, tg }) : null, fingerprint: `observe:${match.id}:${side}:${player.number}`, raw: { source: "observe_volleyball", matchId: match.id, side, number: player.number } })
       }
     }

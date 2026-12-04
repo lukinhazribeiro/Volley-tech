@@ -2,9 +2,28 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { effectiveRecords, matchScore } from "../lib/observe-volleyball/scoring.ts"
 import { attackDirection } from "../lib/observe-volleyball/attack-directions.ts"
+import { playerStats } from "../lib/observe-volleyball/player-stats.ts"
+import { computeTGP } from "../lib/tgp.ts"
+import { appendPairedRecord } from "../lib/observe-volleyball/pair-records.ts"
 
 let id = 0
 const action = (skill, result, side, set = 1, match = "match") => ({ id: String(++id), match_id: match, collector: "action", skill, result, side, set_number: set })
+
+test("associa em sequência sem aguardar a equipe escolhida no coletor espacial", () => {
+  const first = { ...action("saque", "certo", "B"), linked_action_id: null }
+  const second = { ...action("saque", "ponto", "A"), linked_action_id: null }
+  const spatial = { ...action("saque", null, "A"), collector: "spatial", linked_action_id: null }
+  const paired = appendPairedRecord([first, second], spatial)
+  assert.equal(paired[2].linked_action_id, first.id)
+  assert.equal(paired[2].side, "B")
+  const later = { ...spatial, id: "another" }
+  assert.equal(appendPairedRecord(paired, later)[3].linked_action_id, second.id)
+  const inReverseOrder = appendPairedRecord([spatial], first)
+  assert.equal(inReverseOrder[0].linked_action_id, first.id)
+  assert.equal(inReverseOrder[0].side, "B")
+  assert.equal(appendPairedRecord([first], { ...spatial, set_number: 2 })[1].linked_action_id, null)
+  assert.equal(appendPairedRecord([first], { ...spatial, skill: "ataque" })[1].linked_action_id, null)
+})
 
 test("bloqueio ponto adversário transforma ataque certo em erro sem duplicar o ponto", () => {
   const attack = action("ataque", "certo", "A")
@@ -22,6 +41,20 @@ test("não altera ataques fora da sequência, da equipe, do set ou da partida", 
   assert.equal(effectiveRecords([action("ataque", "certo", "A"), action("bloqueio", "ponto", "B", 1, "other")])[0].result, "certo")
   assert.equal(effectiveRecords([action("ataque", "certo", "A"), action("defesa", "VL", "B"), action("bloqueio", "ponto", "B")])[0].result, "certo")
   assert.equal(effectiveRecords([action("ataque", "ponto", "A"), action("bloqueio", "ponto", "B")])[0].result, "ponto")
+})
+
+test("planilha detalha fundamentos e calcula TP, TE, TG e TGP", () => {
+  const playerAction = (skill, result, detail = null) => ({ ...action(skill, result, "A"), player_number: 7, detail })
+  const records = [playerAction("passe", "A"), playerAction("passe", "C"), playerAction("saque", "ponto"), playerAction("ataque", "certo"), playerAction("bloqueio", "ponto"), playerAction("defesa", "erro", "AT"), playerAction("levantamento", "P"), { ...action("bloqueio", "ponto", "B"), player_number: 8 }]
+  const stats = playerStats(effectiveRecords(records), 7)
+  assert.deepEqual(stats.passes, { A: 1, B: 0, C: 1, erro: 0 })
+  assert.deepEqual(stats.skills.ataque, { certo: 1, ponto: 0, erro: 0 })
+  assert.equal(stats.defenses.AT, 1)
+  assert.equal(stats.settings.P, 1)
+  assert.deepEqual({ tp: stats.tp, te: stats.te, tg: stats.tg }, { tp: 5, te: 2, tg: 2 })
+  assert.equal(computeTGP(stats), 49)
+  const blocked = playerStats(effectiveRecords([playerAction("ataque", "certo"), action("bloqueio", "ponto", "B")]), 7)
+  assert.deepEqual(blocked.skills.ataque, { certo: 0, ponto: 0, erro: 1 })
 })
 
 test("classifica origens e destinos de ataque", () => {
