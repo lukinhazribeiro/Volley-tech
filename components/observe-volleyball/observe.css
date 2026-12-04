@@ -1,0 +1,11 @@
+.observe { --obs-bg:#061629; --obs-surface:#10263b; --obs-border:#375069; --obs-ink:#f6f8fc; --obs-accent:#ff8a00; --obs-blue:#2494e8; background:var(--obs-bg); color:var(--obs-ink); min-height:100vh; }
+.observe .panel { background:var(--obs-surface); border:1px solid var(--obs-border); border-radius:12px; }
+.observe .button { border:1px solid var(--obs-border); border-radius:8px; background:var(--obs-bg); color:var(--obs-ink); padding:10px 14px; font-weight:700; transition:background .15s,border-color .15s; }
+.observe .button:hover, .observe .button:focus-visible { border-color:var(--obs-accent); }
+.observe .button:disabled { opacity:.48; cursor:not-allowed; }
+.observe .button.active, .observe .button.primary { background:var(--obs-accent); border-color:var(--obs-accent); color:var(--obs-bg); }
+.observe .field { background:var(--obs-bg); color:var(--obs-ink); border:1px solid var(--obs-border); border-radius:8px; padding:10px; width:100%; }
+.observe .court { background:#e77c18; color:var(--obs-bg); border:3px solid var(--obs-ink); border-radius:10px; }
+.observe .court-cell { border:1px solid rgba(255,255,255,.55); min-height:64px; }
+.observe .court-cell:hover, .observe .court-cell.selected { background:var(--obs-accent); outline:3px solid var(--obs-ink); outline-offset:-4px; }
+.observe .muted { color:#b4c4d1; }

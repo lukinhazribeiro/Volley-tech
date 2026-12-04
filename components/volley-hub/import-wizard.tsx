@@ -20,16 +20,18 @@ import {
 import type { StoredMatch } from "@/lib/scout/match-storage"
 import type { MatchHistoryEntry } from "@/lib/video-scout/history"
 import type { ActionMatch } from "@/lib/scout-action/types"
+import { listMatches as listObserveMatches, listRecords as listObserveRecords, buildObserveCandidates, type ObserveMatch } from "@/lib/observe-volleyball/data"
 import { parseVHA, importVHA } from "@/lib/hub/vha"
 import type { ImportCandidate, MatchResult } from "@/lib/hub/types"
 
-type Mode = "local" | "video" | "action" | "vha"
+type Mode = "local" | "video" | "action" | "observe" | "vha"
 type Phase = "loading" | "pick-matches" | "review" | "vha-pick" | "saving" | "done" | "error"
 
 const MODE_LABEL: Record<Mode, string> = {
   local: "Importar do Scout Volleyball",
   video: "Importar do Scout View IA",
   action: "Importar do Scout Action",
+  observe: "Importar do Observe Volleyball",
   vha: "Importar arquivo .vha",
 }
 
@@ -56,6 +58,7 @@ export function ImportWizard({
   const localMatchesRef = useRef<StoredMatch[]>([])
   const videoEntriesRef = useRef<MatchHistoryEntry[]>([])
   const actionMatchesRef = useRef<ActionMatch[]>([])
+  const observeMatchesRef = useRef<ObserveMatch[]>([])
   // Capítulos (um por jogo) de cada atleta, alinhado por índice com `results`.
   const groupsRef = useRef<ImportCandidate[][]>([])
 
@@ -72,6 +75,10 @@ export function ImportWizard({
           const { matches, items } = listActionImportMatches()
           actionMatchesRef.current = matches
           setMatchItems(items)
+        } else if (mode === "observe") {
+          const matches = (await listObserveMatches()).filter(m => m.finished_at)
+          observeMatchesRef.current = matches
+          setMatchItems(matches.map(m => ({ id: m.id, title: `${m.team_a_name} x ${m.team_b_name}`, subtitle: new Date(m.created_at).toLocaleDateString("pt-BR"), hasRoster: [...m.team_a.players, ...m.team_b.players].some(p => p.name?.trim()) })))
         } else {
           const { entries, items } = await listVideoImportMatches()
           videoEntriesRef.current = entries
@@ -112,6 +119,9 @@ export function ImportWizard({
       } else if (mode === "action") {
         const selected = actionMatchesRef.current.filter((m) => selectedIds.has(m.id))
         candidates = buildCandidatesFromActionMatches(selected)
+      } else if (mode === "observe") {
+        const selected = observeMatchesRef.current.filter(m => selectedIds.has(m.id))
+        candidates = buildObserveCandidates(selected, (await Promise.all(selected.map(m => listObserveRecords(m.id)))).flat())
       } else {
         const selected = videoEntriesRef.current.filter((e) => selectedIds.has(e.id))
         candidates = buildCandidatesFromVideoMatches(selected)
@@ -119,7 +129,9 @@ export function ImportWizard({
 
       if (candidates.length === 0) {
         setError(
-          mode === "video"
+          mode === "observe"
+            ? "Os jogos selecionados não têm ações importáveis de atletas com nome. Verifique a formação e os registros no Observe Volleyball."
+            : mode === "video"
             ? "Os jogos selecionados não têm atletas com nome. Preencha os nomes do elenco no Scout View IA antes de importar."
             : mode === "action"
               ? "Os jogos selecionados não têm atletas com nome ou ações registradas. Cadastre o elenco ao criar o scout no Scout Action."
@@ -155,7 +167,7 @@ export function ImportWizard({
   async function handleConfirmLocal() {
     setPhase("saving")
     try {
-      const source = mode === "video" ? "scout_video" : mode === "action" ? "scout_action" : "scout_local"
+      const source = mode === "observe" ? "observe_volleyball" : mode === "video" ? "scout_video" : mode === "action" ? "scout_action" : "scout_local"
       // Dedup por nome dentro do próprio lote: garante UMA atleta por nome mesmo
       // quando várias linhas "novas" têm o mesmo nome.
       const createdByName = new Map<string, string>()
@@ -201,7 +213,7 @@ export function ImportWizard({
       }
 
       const originLabel =
-        mode === "video" ? "Scout View IA" : mode === "action" ? "Scout Action" : "Scout Volleyball"
+        mode === "observe" ? "Observe Volleyball" : mode === "video" ? "Scout View IA" : mode === "action" ? "Scout Action" : "Scout Volleyball"
       await logImport(mode, `${originLabel} (${athletesTouched} atleta(s))`, inserted)
       setSummary(
         inserted > 0

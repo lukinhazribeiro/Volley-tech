@@ -15,7 +15,7 @@ async function loadHistory() {
 
 export function HubHistoryView() {
   const { data, isLoading, mutate } = useSWR("hub-history", loadHistory)
-  const [wizardMode, setWizardMode] = useState<"local" | "video" | "action" | "vha" | null>(null)
+  const [wizardMode, setWizardMode] = useState<"local" | "video" | "action" | "observe" | "vha" | null>(null)
 
   const athletes: HubAthlete[] = data?.athletes ?? []
   const entries: HubHistoryEntry[] = data?.entries ?? []
@@ -80,6 +80,13 @@ export function HubHistoryView() {
                 Lê o histórico das partidas analisadas por vídeo e traz os fundamentos por atleta.
               </p>
             </div>
+          </div>
+        </HubCard>
+
+        <HubCard onClick={() => setWizardMode("observe")}>
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-[var(--hub-accent)]/15 p-2.5"><Zap className="h-5 w-5 text-[var(--hub-accent)]" /></div>
+            <div><h3 className="font-semibold">Importar do Observe Volleyball</h3><p className="mt-1 text-sm text-[var(--hub-muted)]">Importa os fundamentos por atleta das partidas concluídas.</p></div>
           </div>
         </HubCard>
 

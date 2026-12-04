@@ -19,6 +19,16 @@ export interface VolleyModule {
 
 export const VOLLEY_MODULES: VolleyModule[] = [
   {
+    key: "observe-volleyball",
+    title: "Observe Volleyball",
+    tag: "Coleta integrada",
+    description: "Dois coletores conectados para ações, origens e destinos da partida.",
+    href: "/observe-volleyball",
+    image: "/images/hub-scout-action.jpg",
+    accent: "#fb923c",
+    features: ["Dois coletores", "Mapeamento", "Histórico"],
+  },
+  {
     key: "scout-volleyball",
     title: "Scout Volleyball",
     tag: "Análise de desempenho",
