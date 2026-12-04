@@ -37,10 +37,12 @@ const MODE_LABEL: Record<Mode, string> = {
 
 export function ImportWizard({
   mode,
+  preselectId,
   onClose,
   onDone,
 }: {
   mode: Mode
+  preselectId?: string | null
   onClose: () => void
   onDone: () => void
 }) {
@@ -76,9 +78,10 @@ export function ImportWizard({
           actionMatchesRef.current = matches
           setMatchItems(items)
         } else if (mode === "observe") {
-          const matches = (await listObserveMatches()).filter(m => m.finished_at)
+          const matches = await listObserveMatches()
           observeMatchesRef.current = matches
-          setMatchItems(matches.map(m => ({ id: m.id, title: `${m.team_a_name} x ${m.team_b_name}`, subtitle: new Date(m.created_at).toLocaleDateString("pt-BR"), hasRoster: [...m.team_a.players, ...m.team_b.players].some(p => p.name?.trim()) })))
+          setMatchItems(matches.map(m => ({ id: m.id, title: `${m.team_a_name} x ${m.team_b_name}`, subtitle: `${new Date(m.created_at).toLocaleDateString("pt-BR")}${m.finished_at ? "" : " · em andamento"}`, hasRoster: [...m.team_a.players, ...m.team_b.players].some(p => p.name?.trim()) })))
+          if (preselectId && matches.some(m => m.id === preselectId)) setSelectedIds(new Set([preselectId]))
         } else {
           const { entries, items } = await listVideoImportMatches()
           videoEntriesRef.current = entries
@@ -217,7 +220,7 @@ export function ImportWizard({
       await logImport(mode, `${originLabel} (${athletesTouched} atleta(s))`, inserted)
       setSummary(
         inserted > 0
-          ? `${inserted} capítulo(s) adicionado(s) para ${athletesTouched} atleta(s).`
+          ? `${inserted} capítulo(s) adicionado(s) ou atualizado(s) para ${athletesTouched} atleta(s).`
           : "Nada novo para importar — esses scouts já estavam no histórico.",
       )
       setPhase("done")

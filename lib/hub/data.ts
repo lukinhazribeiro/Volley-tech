@@ -488,7 +488,7 @@ export async function insertHistoryEntries(
   const athleteIds = Array.from(new Set(entries.map((e) => e.athleteId)))
   const { data: existing } = await supabase
     .from("hub_history_entries")
-    .select("athlete_id, fingerprint")
+    .select("id, athlete_id, fingerprint")
     .eq("owner_id", userId)
     .in("athlete_id", athleteIds)
 
@@ -497,6 +497,36 @@ export async function insertHistoryEntries(
       .filter((r) => r.fingerprint)
       .map((r) => `${r.athlete_id}:${r.fingerprint}`),
   )
+
+  // O Observe pode ser reimportado durante o jogo: o capítulo existente do mesmo
+  // jogo/atleta é atualizado com os números mais recentes (IPTV e TGP inclusive).
+  // As demais origens continuam sem sobrescrever nada.
+  const existingIds = new Map(
+    (existing ?? []).filter((r) => r.fingerprint).map((r) => [`${r.athlete_id}:${r.fingerprint}`, r.id as string]),
+  )
+  let updated = 0
+  for (const { athleteId, candidate, source } of entries) {
+    const id = candidate.fingerprint ? existingIds.get(`${athleteId}:${candidate.fingerprint}`) : undefined
+    if (source !== "observe_volleyball" || !id) continue
+    const { error: updateError } = await supabase
+      .from("hub_history_entries")
+      .update({
+        team: candidate.team || null,
+        category: candidate.category || null,
+        competition: candidate.competition || null,
+        season: candidate.season || null,
+        match_date: candidate.matchDate,
+        player_number: candidate.playerNumber,
+        position: candidate.position || null,
+        stats: candidate.stats,
+        tgp: candidate.tgp,
+        raw: candidate.raw,
+      })
+      .eq("id", id)
+      .eq("owner_id", userId)
+    if (updateError) throw describeDbError(updateError, "Falha ao atualizar os capítulos do Observe no histórico.")
+    updated++
+  }
 
   const rows = entries
     .filter(({ athleteId, candidate }) => {
@@ -523,15 +553,11 @@ export async function insertHistoryEntries(
       fingerprint: candidate.fingerprint,
     }))
 
-  if (rows.length === 0) return 0
+  if (rows.length === 0) return updated
 
-  console.log("[v0] insertHistoryEntries: inserindo", rows.length, "linha(s)", rows[0])
   const { data, error } = await supabase.from("hub_history_entries").insert(rows).select("id")
-  if (error) {
-    console.log("[v0] insertHistoryEntries ERRO:", JSON.stringify(error))
-    throw describeDbError(error, "Falha ao salvar os capítulos no histórico.")
-  }
-  return data?.length ?? 0
+  if (error) throw describeDbError(error, "Falha ao salvar os capítulos no histórico.")
+  return (data?.length ?? 0) + updated
 }
 
 /** Registra uma importação no log (Dashboard). */

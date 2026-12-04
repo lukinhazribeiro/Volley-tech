@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import useSWR from "swr"
+import { useSearchParams } from "next/navigation"
 import { FolderOpen, FileUp, Video, Zap } from "lucide-react"
 import { listAllEntries, listAthletes } from "@/lib/hub/data"
 import { HubCard, SectionTitle, EmptyState } from "./ui"
@@ -15,7 +16,11 @@ async function loadHistory() {
 
 export function HubHistoryView() {
   const { data, isLoading, mutate } = useSWR("hub-history", loadHistory)
-  const [wizardMode, setWizardMode] = useState<"local" | "video" | "action" | "observe" | "vha" | null>(null)
+  const searchParams = useSearchParams()
+  const preselectId = searchParams.get("jogo")
+  const [wizardMode, setWizardMode] = useState<"local" | "video" | "action" | "observe" | "vha" | null>(
+    searchParams.get("importar") === "observe" ? "observe" : null,
+  )
 
   const athletes: HubAthlete[] = data?.athletes ?? []
   const entries: HubHistoryEntry[] = data?.entries ?? []
@@ -86,7 +91,7 @@ export function HubHistoryView() {
         <HubCard onClick={() => setWizardMode("observe")}>
           <div className="flex items-start gap-3">
             <div className="rounded-xl bg-[var(--hub-accent)]/15 p-2.5"><Zap className="h-5 w-5 text-[var(--hub-accent)]" /></div>
-            <div><h3 className="font-semibold">Importar do Observe Volleyball</h3><p className="mt-1 text-sm text-[var(--hub-muted)]">Importa os fundamentos por atleta das partidas concluídas.</p></div>
+            <div><h3 className="font-semibold">Importar do Observe Volleyball</h3><p className="mt-1 text-sm text-[var(--hub-muted)]">Traz fundamentos, IPTV e TGP por atleta, de partidas concluídas ou em andamento. Reimportar atualiza os números.</p></div>
           </div>
         </HubCard>
 
@@ -156,6 +161,7 @@ export function HubHistoryView() {
       {wizardMode && (
         <ImportWizard
           mode={wizardMode}
+          preselectId={wizardMode === "observe" ? preselectId : null}
           onClose={() => setWizardMode(null)}
           onDone={() => {
             setWizardMode(null)
