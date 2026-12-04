@@ -2,9 +2,7 @@ import type { ReactNode } from "react"
 import type { TeamConfig } from "@/lib/video-scout/match"
 import type { ObserveRecord } from "@/lib/observe-volleyball/data"
 import { destinationZones } from "@/lib/observe-volleyball/attack-directions"
-import { playerStats } from "@/lib/observe-volleyball/player-stats"
-import { computeTGP } from "@/lib/tgp"
-import type { Gauge as GaugeData, Row } from "@/lib/observe-volleyball/report"
+import { athleteSheetGroups, athleteSheetLegend, buildAthleteSheet, chartColors, type Gauge as GaugeData, type Row } from "@/lib/observe-volleyball/report"
 
 export function Card({ title, icon, className = "", children }: { title: string; icon?: ReactNode; className?: string; children: ReactNode }) {
   return <section className={`obs-rpt-card ${className}`}><h3>{icon}{title}</h3>{children}</section>
@@ -43,7 +41,7 @@ export function Donut({ segments, total, caption }: { segments: Array<{ value: n
   </div>
 }
 
-export const donutColors = ["#0a2347", "#ff6a13", "#1f7cf2", "#f5b841", "#8aa0c0", "#22a06b", "#c2410c"]
+export const donutColors = chartColors
 
 export function DataTable({ head, rows, foot }: { head: string[]; rows: Array<Array<string | number>>; foot?: Array<string | number> }) {
   return <table>
@@ -100,33 +98,17 @@ export function EvolutionChart({ points, teamName, opponentName }: { points: Arr
   </div>
 }
 
-const sheetGroups = [
-  { label: "Passe", columns: ["A", "B", "C", "E"] },
-  { label: "Saque", columns: ["C", "P", "E"] },
-  { label: "Ataque", columns: ["C", "P", "E"] },
-  { label: "Bloqueio", columns: ["C", "P", "E"] },
-  { label: "Defesa", columns: ["AT", "CO", "VL", "E"] },
-  { label: "Levantamento", columns: ["P", "M", "O", "F", "S", "E"] },
-  { label: "Indicadores", columns: ["TG", "TP", "TE", "TGP"] },
-]
-
 export function AthleteSheet({ team, actions }: { team: TeamConfig; actions: ObserveRecord[] }) {
-  const rows = team.players.map(player => {
-    const { skills, passes, defenses, settings, tg, tp, te } = playerStats(actions, player.number)
-    const values = [passes.A, passes.B, passes.C, passes.erro, skills.saque.certo, skills.saque.ponto, skills.saque.erro, skills.ataque.certo, skills.ataque.ponto, skills.ataque.erro, skills.bloqueio.certo, skills.bloqueio.ponto, skills.bloqueio.erro, defenses.AT, defenses.CO, defenses.VL, skills.defesa.erro, settings.P, settings.M, settings.O, settings.F, settings.S, skills.levantamento.erro, tg, tp, te]
-    return { id: player.id, name: `#${player.number} ${player.name}`, values }
-  })
-  const totals = rows.reduce((acc, row) => acc.map((n, i) => n + row.values[i]), Array.from({ length: 26 }, () => 0))
-  const tgp = (v: number[]) => `${computeTGP({ tg: v[23], tp: v[24], te: v[25] })}%`
+  const { rows, totals, totalTgp } = buildAthleteSheet(team, actions)
   return <div className="obs-rpt-sheet">
     <table>
       <thead>
-        <tr><th rowSpan={2} scope="col">Atleta</th>{sheetGroups.map(g => <th key={g.label} colSpan={g.columns.length} scope="colgroup" className="group">{g.label}</th>)}</tr>
-        <tr>{sheetGroups.flatMap(g => g.columns.map((c, i) => <th key={`${g.label}-${i}`} scope="col" className="num">{c}</th>))}</tr>
+        <tr><th rowSpan={2} scope="col">Atleta</th>{athleteSheetGroups.map(g => <th key={g.label} colSpan={g.columns.length} scope="colgroup" className="group">{g.label}</th>)}</tr>
+        <tr>{athleteSheetGroups.flatMap(g => g.columns.map((c, i) => <th key={`${g.label}-${i}`} scope="col" className="num">{c}</th>))}</tr>
       </thead>
-      <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.name}</th>{row.values.map((v, i) => <td key={i} className="num">{v}</td>)}<td className="num"><b>{tgp(row.values)}</b></td></tr>)}</tbody>
-      <tfoot><tr><th scope="row">Equipe</th>{totals.map((v, i) => <td key={i} className="num">{v}</td>)}<td className="num">{tgp(totals)}</td></tr></tfoot>
+      <tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.name}</th>{row.values.map((v, i) => <td key={i} className="num">{v}</td>)}<td className="num"><b>{row.tgp}</b></td></tr>)}</tbody>
+      <tfoot><tr><th scope="row">Equipe</th>{totals.map((v, i) => <td key={i} className="num">{v}</td>)}<td className="num">{totalTgp}</td></tr></tfoot>
     </table>
-    <p>TP: ações positivas; TE: erros, incluindo passe C; TG: pontos de saque, ataque e bloqueio. TGP segue a fórmula dos outros scouts. Defesa: AT, CO e VL indicam o contexto, inclusive quando houve erro.</p>
+    <p>{athleteSheetLegend}</p>
   </div>
 }

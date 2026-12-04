@@ -1,6 +1,46 @@
 import type { ObserveMatch, ObserveRecord, Side, Skill } from "./data"
+import type { TeamConfig } from "@/lib/video-scout/match"
+import { computeTGP } from "@/lib/tgp"
 import { attackDirection } from "./attack-directions"
+import { playerStats } from "./player-stats"
 import { effectiveRecords, linkedBlockError, matchScore } from "./scoring"
+
+export const chartColors = ["#0a2347", "#ff6a13", "#1f7cf2", "#f5b841", "#8aa0c0", "#22a06b", "#c2410c"]
+
+export function matchDuration(match: ObserveMatch) {
+  if (!match.finished_at) return "em andamento"
+  const minutes = Math.max(0, Math.round((new Date(match.finished_at).getTime() - new Date(match.created_at).getTime()) / 60000))
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min` : `${minutes}min`
+}
+
+export const athleteSheetGroups = [
+  { label: "Passe", columns: ["A", "B", "C", "E"] },
+  { label: "Saque", columns: ["C", "P", "E"] },
+  { label: "Ataque", columns: ["C", "P", "E"] },
+  { label: "Bloqueio", columns: ["C", "P", "E"] },
+  { label: "Defesa", columns: ["AT", "CO", "VL", "E"] },
+  { label: "Levantamento", columns: ["P", "M", "O", "F", "S", "E"] },
+  { label: "Indicadores", columns: ["TG", "TP", "TE", "TGP"] },
+]
+
+export const athleteSheetLegend = "TP: ações positivas; TE: erros, incluindo passe C; TG: pontos de saque, ataque e bloqueio. TGP segue a fórmula dos outros scouts. Defesa: AT, CO e VL indicam o contexto, inclusive quando houve erro."
+
+export type AthleteSheetData = {
+  rows: Array<{ id: string; name: string; values: number[]; tgp: string }>
+  totals: number[]
+  totalTgp: string
+}
+
+export function buildAthleteSheet(team: TeamConfig, actions: ObserveRecord[]): AthleteSheetData {
+  const tgp = (v: number[]) => `${computeTGP({ tg: v[23], tp: v[24], te: v[25] })}%`
+  const rows = team.players.map(player => {
+    const { skills, passes, defenses, settings, tg, tp, te } = playerStats(actions, player.number)
+    const values = [passes.A, passes.B, passes.C, passes.erro, skills.saque.certo, skills.saque.ponto, skills.saque.erro, skills.ataque.certo, skills.ataque.ponto, skills.ataque.erro, skills.bloqueio.certo, skills.bloqueio.ponto, skills.bloqueio.erro, defenses.AT, defenses.CO, defenses.VL, skills.defesa.erro, settings.P, settings.M, settings.O, settings.F, settings.S, skills.levantamento.erro, tg, tp, te]
+    return { id: player.id, name: `#${player.number} ${player.name}`, values, tgp: tgp(values) }
+  })
+  const totals = rows.reduce((acc, row) => acc.map((n, i) => n + row.values[i]), Array.from({ length: 26 }, () => 0))
+  return { rows, totals, totalTgp: tgp(totals) }
+}
 
 export type PlayerSkill = Exclude<Skill, "adversario">
 export const playerSkills: PlayerSkill[] = ["passe", "saque", "ataque", "bloqueio", "defesa", "levantamento"]

@@ -1,21 +1,18 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Activity, AlertTriangle, CalendarDays, ClipboardList, Crosshair, Layers, Printer, Shield, Target, Timer, Trophy, Users, Volleyball } from "lucide-react"
+import { Activity, AlertTriangle, CalendarDays, ClipboardList, Crosshair, Download, Layers, Printer, Shield, Target, Timer, Trophy, Users, Volleyball } from "lucide-react"
 import type { ObserveMatch, ObserveRecord, Side } from "@/lib/observe-volleyball/data"
-import { buildReport, skillNames } from "@/lib/observe-volleyball/report"
+import { buildReport, matchDuration, skillNames } from "@/lib/observe-volleyball/report"
 import { effectiveRecords } from "@/lib/observe-volleyball/scoring"
+import { downloadReportPdf, printReportPdf } from "@/lib/observe-volleyball/report-pdf"
 import { AthleteSheet, Band, Card, DataTable, Donut, EvolutionChart, Gauge, Mini, SettingCourt, ZoneHeat, donutColors, rowsToTable } from "./report-parts"
 import "./report.css"
 
-function duration(match: ObserveMatch) {
-  if (!match.finished_at) return "em andamento"
-  const minutes = Math.max(0, Math.round((new Date(match.finished_at).getTime() - new Date(match.created_at).getTime()) / 60000))
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}min` : `${minutes}min`
-}
-
 export function AnalysisReport({ match, records, side, setNumber }: { match: ObserveMatch; records: ObserveRecord[]; side: Side; setNumber: string }) {
   const [notes, setNotes] = useState("")
+  const [pending, setPending] = useState<"download" | "print" | null>(null)
+  const [pdfError, setPdfError] = useState("")
   const report = useMemo(() => buildReport(match, records, side, setNumber), [match, records, side, setNumber])
   const teamName = side === "A" ? match.team_a_name : match.team_b_name
   const opponentName = side === "A" ? match.team_b_name : match.team_a_name
@@ -24,14 +21,24 @@ export function AnalysisReport({ match, records, side, setNumber }: { match: Obs
   const { serve, attack, opponentPoints, setting } = report
   const opponentColors = [donutColors[0], donutColors[1], donutColors[2]]
 
+  const pdfInput = { match, report, side, setNumber, team, teamActions, notes }
+  async function run(kind: "download" | "print") {
+    setPending(kind); setPdfError("")
+    try { await (kind === "download" ? downloadReportPdf(pdfInput) : printReportPdf(pdfInput)) } catch (e) { setPdfError(e instanceof Error ? e.message : "Não foi possível gerar o PDF.") } finally { setPending(null) }
+  }
+
   return <div>
     <div className="obs-report-actions">
-      <p className="obs-caption">Relatório do jogo com os filtros de equipe e set selecionados. Use imprimir para salvar em PDF.</p>
-      <button type="button" className="button primary" onClick={() => window.print()}><Printer size={16} aria-hidden="true" />Imprimir / salvar PDF</button>
+      <p className="obs-caption">O PDF baixado e a impressão reproduzem exatamente este relatório, com os filtros de equipe e set selecionados.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="button" disabled={!!pending} onClick={() => void run("print")}><Printer size={16} aria-hidden="true" />{pending === "print" ? "Preparando..." : "Imprimir"}</button>
+        <button type="button" className="button primary" disabled={!!pending} onClick={() => void run("download")}><Download size={16} aria-hidden="true" />{pending === "download" ? "Gerando PDF..." : "Baixar PDF"}</button>
+      </div>
     </div>
+    {pdfError && <p role="alert" className="obs-caption" style={{ color: "#fca5a5" }}>{pdfError}</p>}
     <article className="obs-rpt" aria-label="Relatório estatístico do jogo">
       <header className="obs-rpt-head">
-        <div className="obs-rpt-brand"><strong>VOLLEY<span>TECH</span></strong><i aria-hidden="true" /><b>OBSERVE<br />VOLLEYBALL</b></div>
+        <div className="obs-rpt-brand"><strong>VOLLEY<span>TECH</span></strong><i aria-hidden="true" /><img src="/images/observe-volleyball-mark.jpg" alt="Observe Volleyball" /></div>
         <h2>RELATÓRIO ESTATÍSTICO<br /><span>ANÁLISE DO JOGO</span></h2>
       </header>
       <ul className="obs-rpt-meta">
@@ -40,7 +47,7 @@ export function AnalysisReport({ match, records, side, setNumber }: { match: Obs
         <li><Shield size={16} aria-hidden="true" />Adversário: {opponentName}</li>
         <li><Layers size={16} aria-hidden="true" />{setNumber === "all" ? `Sets: ${report.sets.length}` : `Set ${setNumber}`}</li>
         <li><Trophy size={16} aria-hidden="true" />Placar: {report.score[side]} × {report.score[side === "A" ? "B" : "A"]}</li>
-        <li><Timer size={16} aria-hidden="true" />Duração: {duration(match)}</li>
+        <li><Timer size={16} aria-hidden="true" />Duração: {matchDuration(match)}</li>
       </ul>
 
       <div className="obs-rpt-body">

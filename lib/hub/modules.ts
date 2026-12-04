@@ -24,7 +24,7 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     tag: "Coleta integrada",
     description: "Dois coletores conectados para ações, origens e destinos da partida.",
     href: "/observe-volleyball",
-    image: "/images/hub-scout-action.jpg",
+    image: "/images/observe-volleyball-hub.jpg",
     accent: "#fb923c",
     features: ["Dois coletores", "Mapeamento", "Histórico"],
   },
