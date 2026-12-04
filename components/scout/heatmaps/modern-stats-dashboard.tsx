@@ -2,7 +2,7 @@
 
 import React from "react"
 import { calculateMatchStats } from "@/lib/scout/match-parser"
-import type { MatchAction } from "@/lib/scout/match-parser"
+import type { MatchAction, TeamStats } from "@/lib/scout/match-parser"
 import type { Set } from "@/lib/scout/set-manager"
 import { Card } from "@/components/scout/ui/card"
 import { Button } from "@/components/scout/ui/button"

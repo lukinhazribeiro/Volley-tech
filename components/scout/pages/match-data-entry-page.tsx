@@ -250,8 +250,6 @@ export default function MatchDataEntryPage({ roomId, isSynced }: MatchDataEntryP
       pointScoredBy = action.servingTeam as "A" | "B"
     } else if (action.resultComplemento === "%") {
       pointScoredBy = (action.attackingTeam === "A" ? "B" : "A") as "A" | "B"
-    } else if (action.passingQuality === "E") {
-      pointScoredBy = action.servingTeam as "A" | "B"
     } else if (action.resultComplemento === "#") {
       pointScoredBy = action.attackingTeam as "A" | "B"
     } else if (action.resultComplemento === "!") {

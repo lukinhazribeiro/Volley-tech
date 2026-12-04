@@ -1,3 +1,5 @@
+type BlockPosition = "O" | "M" | "P" | "FS"
+
 export interface MatchAction {
   id: string
   timestamp: number
@@ -6,7 +8,7 @@ export interface MatchAction {
   serveQuality: "+" | "-" | "ka"
   serveZone?: "7.5" | "8.6" | "9.1"
   /** Qualidade da recepção/passe; E é erro de passe. D/V/R são somente defesa. */
-  passingQuality?: "A" | "B" | "C" | "E"
+  passingQuality?: "A" | "B" | "C" | "E" | "D" | "V" | "R"
   passingPlayer?: number
   attackingTeam: "A" | "B"
   attackPosition?: "O" | "M" | "P" | "F" | "S"
@@ -18,10 +20,10 @@ export interface MatchAction {
   /** Atleta que fez o levantamento que originou este ataque (levantador automático ou outro). */
   settingPlayer?: number
   blockingPlayer?: number
-  blockingPosition?: "O" | "M" | "P" | "FS"
+  blockingPosition?: string
   transitionType?: "k1" | "k2" | "k3"
   pointScoredBy?: "A" | "B"
-  pointType?: "serve" | "attack" | "block" | "error"
+  pointType?: "serve" | "attack" | "block" | "error" | "point"
   setNumber?: number
   /**
    * Registro GERAL da equipe adversária (sem leitura por atleta). Quando true,
@@ -184,7 +186,7 @@ export function calculateTeamStats(actions: MatchAction[], team: "A" | "B"): Tea
     }
     
     // Count receptions for this team (when opposing team serves)
-    if (action.servingTeam === opposingTeam && action.servingPlayer > 0 && action.passingPlayer > 0 && action.passingQuality) {
+    if (action.servingTeam === opposingTeam && action.servingPlayer > 0 && (action.passingPlayer ?? 0) > 0 && action.passingQuality) {
       if (action.passingQuality === "A") stats.reception.qualityA++
       else if (action.passingQuality === "B") stats.reception.qualityB++
       else if (action.passingQuality === "C") stats.reception.qualityC++
@@ -217,7 +219,7 @@ export function calculateTeamStats(actions: MatchAction[], team: "A" | "B"): Tea
     if (action.attackingTeam === opposingTeam && action.resultComplemento === "+") {
       stats.blocks.successful++
       if (action.blockingPosition) {
-        stats.blocks.positions[action.blockingPosition]++
+        stats.blocks.positions[action.blockingPosition as BlockPosition]++
       }
     }
     
@@ -306,7 +308,7 @@ function processAction(action: MatchAction, statsA: TeamStats, statsB: TeamStats
       defendingStats.points++
       // Block statistics are now tracked by blocker position
       if (action.blockingPosition) {
-        defendingStats.blocks.positions[action.blockingPosition]++
+        defendingStats.blocks.positions[action.blockingPosition as BlockPosition]++
       }
       action.pointScoredBy = action.attackingTeam === "A" ? "B" : "A"
       return
@@ -323,7 +325,7 @@ function processAction(action: MatchAction, statsA: TeamStats, statsB: TeamStats
       attackingStats.attacks.blocked++
       defendingStats.blocks.successful++
       if (action.blockingPosition) {
-        defendingStats.blocks.positions[action.blockingPosition]++
+        defendingStats.blocks.positions[action.blockingPosition as BlockPosition]++
       }
       return
     }

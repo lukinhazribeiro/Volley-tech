@@ -83,10 +83,7 @@ class SyncManager {
     // Announce join
     this.broadcast({
       type: "device-join",
-      roomId: this.roomId,
-      deviceId: this.deviceId,
       data: devices[this.deviceId],
-      timestamp: Date.now(),
     })
 
     return true
@@ -106,10 +103,7 @@ class SyncManager {
     // Announce leave
     this.broadcast({
       type: "device-leave",
-      roomId: this.roomId,
-      deviceId: this.deviceId,
       data: null,
-      timestamp: Date.now(),
     })
 
     this.channel.close()

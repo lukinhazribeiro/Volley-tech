@@ -57,7 +57,7 @@ export function SetProgressionVisualization({
 
   // Calculate runs (pontos seguidos)
   const runs: Array<{ team: "A" | "B"; count: number; startScore: string; endScore: string }> = []
-  let currentRun: { team: "A" | "B"; count: number; startIdx: number } | null = null
+  let currentRun = null as { team: "A" | "B"; count: number; startIdx: number } | null
 
   pointProgression.forEach((point, idx) => {
     if (!currentRun || currentRun.team !== point.scoredBy) {

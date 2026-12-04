@@ -20,6 +20,10 @@ import Face12Transition from "./face12-transition"
 import Face9DefensePlayer from "./face9-defense-player"
 import Face5ReboundDecision from "./face5-rebound-decision"
 
+type DraftAction = {
+  [K in keyof MatchAction]?: any
+}
+
 interface EightFaceDataEntryProps {
   onActionComplete: (action: MatchAction) => void
   teamAName: string
@@ -40,7 +44,7 @@ export default function EightFaceDataEntry({
   teamBPlayers,
 }: EightFaceDataEntryProps) {
   const [currentFace, setCurrentFace] = useState(1)
-  const [actionData, setActionData] = useState<Partial<MatchAction>>({
+  const [actionData, setActionData] = useState<DraftAction>({
     servingTeam: "",
     servingPlayer: 0,
     serveQuality: "",
