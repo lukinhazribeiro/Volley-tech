@@ -6,6 +6,7 @@ import { playerStats } from "../lib/observe-volleyball/player-stats.ts"
 import { computeTGP } from "../lib/tgp.ts"
 import { appendPairedRecord } from "../lib/observe-volleyball/pair-records.ts"
 import { currentServingSide, onCourtSetter } from "../lib/observe-volleyball/lineup.ts"
+import { closeSetChanges, defaultSetTargets, reopenSetChanges, setsWon, setTarget, setWinner } from "../lib/observe-volleyball/sets.ts"
 
 let id = 0
 const action = (skill, result, side, set = 1, match = "match") => ({ id: String(++id), match_id: match, collector: "action", skill, result, side, set_number: set })
@@ -81,4 +82,27 @@ test("classifica origens e destinos de ataque", () => {
     assert.equal(attackDirection("P6", zone), attackDirection("P3", zone))
   }
   assert.equal(attackDirection("P3", 3), null)
+})
+
+test("sets: padrão 25 com decisivo de 15 e fechamento com 2 pontos de diferença", () => {
+  assert.deepEqual(defaultSetTargets(5), [25, 25, 25, 25, 15])
+  assert.deepEqual(defaultSetTargets(3), [25, 25, 15, 25, 25])
+  assert.deepEqual(defaultSetTargets(2), [25, 25, 25, 25, 25])
+  assert.equal(setTarget([25, 25, 15], 3), 15)
+  assert.equal(setTarget([], 2), 25)
+  assert.equal(setWinner({ A: 25, B: 24 }, 25), null)
+  assert.equal(setWinner({ A: 26, B: 24 }, 25), "A")
+  assert.equal(setWinner({ A: 14, B: 16 }, 15), "B")
+  assert.equal(setWinner({ A: 24, B: 20 }, 25), null)
+})
+
+test("sets: encerrar avança para o próximo set, reabrir volta e a contagem usa só sets fechados", () => {
+  const match = { set_limit: 3, set_targets: [25, 25, 15], current_set: 1, closed_sets: [] }
+  const closed = closeSetChanges(match, 1)
+  assert.deepEqual(closed, { closed_sets: [1], current_set: 2 })
+  const last = closeSetChanges({ ...match, closed_sets: [1, 2], current_set: 3 }, 3)
+  assert.deepEqual(last, { closed_sets: [1, 2, 3], current_set: 3 })
+  assert.deepEqual(reopenSetChanges({ ...match, closed_sets: [1, 2], current_set: 3 }, 2), { closed_sets: [1], current_set: 2 })
+  const scores = { 1: { A: 25, B: 20 }, 2: { A: 18, B: 25 }, 3: { A: 10, B: 7 } }
+  assert.deepEqual(setsWon([1, 2], n => scores[n]), { A: 1, B: 1 })
 })

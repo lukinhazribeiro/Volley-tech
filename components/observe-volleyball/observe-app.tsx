@@ -11,6 +11,8 @@ import { ActionCollector } from "./action-collector"
 import { SpatialCollector } from "./spatial-collector"
 import { Monitor } from "./monitor"
 import { appendPairedRecord } from "@/lib/observe-volleyball/pair-records"
+import { matchScore } from "@/lib/observe-volleyball/scoring"
+import { closeSetChanges, reopenSetChanges, setsWon, setTarget, setWinner, type SetSettings } from "@/lib/observe-volleyball/sets"
 import "./observe.css"
 
 type Tab = "action" | "spatial" | "monitor"
@@ -25,14 +27,15 @@ export function ObserveApp() {
   const [message, setMessage] = useState("")
   const { data: records, error: recordsError, mutate: refreshRecords } = useSWR(matchId ? ["observe-records", matchId] : null, ([, id]: [string, string]) => listRecords(id), { refreshInterval: 2500 })
   const match = previewMatch ?? matches?.find(m => m.id === matchId)
-  function preview(teamA: TeamConfig, teamB: TeamConfig) {
+  const setClosed = !!match?.closed_sets.includes(setNumber)
+  function preview(teamA: TeamConfig, teamB: TeamConfig, sets: SetSettings) {
     setMatchId(""); setPreviewRecords([]); setMessage(""); setSetNumber(1); setTab("action")
-    setPreviewMatch({ id: "preview", user_id: "", team_a_name: teamA.name, team_b_name: teamB.name, team_a: teamA, team_b: teamB, created_at: new Date().toISOString(), finished_at: null })
+    setPreviewMatch({ id: "preview", user_id: "", team_a_name: teamA.name, team_b_name: teamB.name, team_a: teamA, team_b: teamB, created_at: new Date().toISOString(), finished_at: null, ...sets, current_set: 1, closed_sets: [] })
   }
-  async function start(teamA: TeamConfig, teamB: TeamConfig) {
+  async function start(teamA: TeamConfig, teamB: TeamConfig, sets: SetSettings) {
     setBusy(true); setMessage("")
     try {
-      const created = await createMatch({ ...teamA, name: teamA.name.trim() }, { ...teamB, name: teamB.name.trim() })
+      const created = await createMatch({ ...teamA, name: teamA.name.trim() }, { ...teamB, name: teamB.name.trim() }, sets)
       await refreshMatches(current => [created, ...(current ?? [])], { revalidate: false })
       setMatchId(created.id); setSetNumber(1); setTab("action")
       void refreshMatches()
@@ -59,7 +62,7 @@ export function ObserveApp() {
     try { await updateMatch(match.id, side === "A" ? { team_a: team } : { team_b: team }); await refreshMatches() } catch (e) { setMessage(e instanceof Error ? e.message : "Não foi possível atualizar a formação.") } finally { setBusy(false) }
   }
   async function undoAction() {
-    if (!match || match.finished_at || busy) return
+    if (!match || match.finished_at || busy || setClosed) return
     setBusy(true); setMessage("")
     try {
       const current = previewMatch ? previewRecords : await listRecords(match.id)
@@ -70,14 +73,52 @@ export function ObserveApp() {
       else { await deleteAction(match.id, last.id); await refreshRecords() }
     } catch (e) { setMessage(e instanceof Error ? e.message : "Não foi possível desfazer a ação.") } finally { setBusy(false) }
   }
-  async function finish() {
-    if (!match || !window.confirm("Finalizar a partida e disponibilizá-la para importação no histórico?")) return
+  function changeSet(next: number) {
+    setSetNumber(next)
+    if (!match || previewMatch || match.finished_at || match.current_set === next) return
+    updateMatch(match.id, { current_set: next }).then(() => refreshMatches()).catch(e => setMessage(e instanceof Error ? e.message : "Não foi possível salvar o set atual."))
+  }
+  async function closeSet() {
+    if (!match || match.finished_at || busy || setClosed) return
+    const rows = previewMatch ? previewRecords : (records ?? [])
+    const score = matchScore(rows, setNumber)
+    const target = setTarget(match.set_targets, setNumber)
+    const summary = `Set ${setNumber}: ${match.team_a_name} ${score.A} × ${score.B} ${match.team_b_name}.`
+    const question = setWinner(score, target) ? `${summary} Encerrar o set?` : `${summary} O set ainda não atingiu ${target} pontos com 2 de diferença. Encerrar mesmo assim?`
+    if (!window.confirm(question)) return
+    const changes = closeSetChanges(match, setNumber)
     setBusy(true); setMessage("")
-    try { await updateMatch(match.id, { finished_at: new Date().toISOString() }); await refreshMatches(); setTab("monitor") } catch (e) { setMessage(e instanceof Error ? e.message : "Não foi possível finalizar a partida.") } finally { setBusy(false) }
+    try {
+      if (previewMatch) setPreviewMatch({ ...previewMatch, ...changes })
+      else { await updateMatch(match.id, changes); await refreshMatches() }
+      setSetNumber(changes.current_set)
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Não foi possível encerrar o set."); setBusy(false); return }
+    setBusy(false)
+    if (previewMatch) return
+    const won = setsWon(changes.closed_sets, n => matchScore(rows, n))
+    const needed = Math.floor(match.set_limit / 2) + 1
+    const decided = won.A >= needed || won.B >= needed || setNumber >= match.set_limit
+    if (decided && window.confirm(`Sets vencidos: ${match.team_a_name} ${won.A} × ${won.B} ${match.team_b_name}. Finalizar a partida e disponibilizá-la no histórico?`)) await finish(true)
+  }
+  async function reopenSet() {
+    if (!match || match.finished_at || busy || !setClosed || !window.confirm(`Reabrir o set ${setNumber} para novos registros?`)) return
+    const changes = reopenSetChanges(match, setNumber)
+    setBusy(true); setMessage("")
+    try {
+      if (previewMatch) setPreviewMatch({ ...previewMatch, ...changes })
+      else { await updateMatch(match.id, changes); await refreshMatches() }
+    } catch (e) { setMessage(e instanceof Error ? e.message : "Não foi possível reabrir o set.") } finally { setBusy(false) }
+  }
+  async function finish(skipConfirm = false) {
+    if (!match || previewMatch || (!skipConfirm && !window.confirm("Finalizar a partida e disponibilizá-la para importação no histórico?"))) return
+    const hasOpenSetRecords = (records ?? []).some(r => r.set_number === setNumber) && !match.closed_sets.includes(setNumber)
+    const closed_sets = hasOpenSetRecords ? closeSetChanges(match, setNumber).closed_sets : match.closed_sets
+    setBusy(true); setMessage("")
+    try { await updateMatch(match.id, { finished_at: new Date().toISOString(), closed_sets }); await refreshMatches(); setTab("monitor") } catch (e) { setMessage(e instanceof Error ? e.message : "Não foi possível finalizar a partida.") } finally { setBusy(false) }
   }
   const error = message || (!previewMatch && (matchesError?.message || recordsError?.message))
   return <main className="observe font-sans"><header className="border-b border-[var(--obs-border)]"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4"><div className="flex items-center gap-4"><Link href="/" aria-label="Voltar ao início" className="button"><ArrowLeft size={18} /></Link><div><p className="text-xs font-bold uppercase tracking-widest text-[var(--obs-accent)]">Volley Tech</p><h1 className="text-xl font-black uppercase italic tracking-tight">Observe Volleyball</h1></div></div><Link href="/volley-hub/historico" className="text-sm font-semibold text-[var(--obs-ink)] underline underline-offset-4">Histórico do Volley Hub</Link></div></header>
     <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6">{error && <div role="alert" className="rounded-lg border border-[var(--obs-accent)] p-3 text-sm">{error}</div>}
-    {!match ? <><div><p className="text-sm font-bold uppercase tracking-widest text-[var(--obs-accent)]">Central de coleta</p><h2 className="mt-1 text-3xl font-black italic">Uma partida. Dois olhares.</h2><p className="muted mt-2 max-w-2xl text-sm leading-6">Registre ações e trajetórias em aparelhos diferentes. Os dados ficam na sua conta e as coletas são associadas por partida.</p></div><MatchSetup onStart={(teamA, teamB) => void start(teamA, teamB)} onPreview={preview} busy={busy} /><section className="panel p-5"><h3 className="mb-3 text-lg font-bold">Partidas da sua conta</h3>{!matches ? <p className="muted text-sm">Carregando partidas...</p> : matches.length === 0 ? <p className="muted text-sm">Nenhuma partida criada ainda.</p> : <div className="flex flex-col gap-2">{matches.map(m => <button type="button" className="button flex items-center justify-between gap-3 text-left" key={m.id} onClick={() => { setMatchId(m.id); setTab(m.finished_at ? "monitor" : "action") }}><span>{m.team_a_name} × {m.team_b_name}<span className="muted block text-xs font-normal">{new Date(m.created_at).toLocaleDateString("pt-BR")} · {m.finished_at ? "Finalizada" : "Em andamento"}</span></span><span aria-hidden="true">→</span></button>)}</div>}</section></> : <><div className="panel flex flex-wrap items-center justify-between gap-3 p-4"><div><button type="button" className="muted mb-1 text-sm underline" onClick={() => { setMatchId(""); setPreviewMatch(null); setPreviewRecords([]); setMessage("") }}>Todas as partidas</button><h2 className="text-xl font-black">{match.team_a_name} <span className="muted">×</span> {match.team_b_name}</h2><p className="muted text-sm">{previewMatch ? "Modo de teste · registros temporários, não salvos" : `${match.finished_at ? "Partida finalizada" : "Partida em andamento"} · dados salvos na conta`}</p></div><div className="flex flex-wrap items-center gap-2"><label className="flex items-center gap-2 text-sm font-semibold">Set<select className="field w-auto" value={setNumber} onChange={e => setSetNumber(Number(e.target.value))}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}</select></label>{!match.finished_at && tab === "action" && <button type="button" className="button text-sm" disabled={busy} onClick={() => void undoAction()}>Desfazer última ação</button>}{!match.finished_at && !previewMatch && <button type="button" className="button text-sm" disabled={busy} onClick={() => void finish()}>Finalizar partida</button>}</div></div><nav aria-label="Áreas da partida" className="flex flex-wrap gap-2">{([{ id: "action", label: "Coletor 1 · Ações", icon: Activity }, { id: "spatial", label: "Coletor 2 · Trajetórias", icon: Map }, { id: "monitor", label: "Acompanhamento", icon: BarChart3 }] as const).map(item => <button type="button" key={item.id} disabled={!!match.finished_at && item.id !== "monitor"} aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)} className={`button flex items-center gap-2 text-sm ${tab === item.id ? "active" : ""}`}><item.icon size={16} />{item.label}</button>)}</nav>{tab === "action" && !match.finished_at && <ActionCollector key={match.id} match={match} setNumber={setNumber} save={save} rotate={rotate} busy={busy} records={previewMatch ? previewRecords : (records ?? [])} />}{tab === "spatial" && !match.finished_at && <SpatialCollector key={match.id} match={match} setNumber={setNumber} save={save} busy={busy} records={previewMatch ? previewRecords : (records ?? [])} />}{(tab === "monitor" || match.finished_at) && (previewMatch ? <Monitor match={match} records={previewRecords} /> : records ? <Monitor match={match} records={records} /> : <p className="muted">Carregando registros...</p>)}</>}
+    {!match ? <><div><p className="text-sm font-bold uppercase tracking-widest text-[var(--obs-accent)]">Central de coleta</p><h2 className="mt-1 text-3xl font-black italic">Uma partida. Dois olhares.</h2><p className="muted mt-2 max-w-2xl text-sm leading-6">Registre ações e trajetórias em aparelhos diferentes. Os dados ficam na sua conta e as coletas são associadas por partida.</p></div><MatchSetup onStart={(teamA, teamB, sets) => void start(teamA, teamB, sets)} onPreview={preview} busy={busy} /><section className="panel p-5"><h3 className="mb-3 text-lg font-bold">Partidas da sua conta</h3>{!matches ? <p className="muted text-sm">Carregando partidas...</p> : matches.length === 0 ? <p className="muted text-sm">Nenhuma partida criada ainda.</p> : <div className="flex flex-col gap-2">{matches.map(m => <button type="button" className="button flex items-center justify-between gap-3 text-left" key={m.id} onClick={() => { setMatchId(m.id); setSetNumber(m.current_set); setTab(m.finished_at ? "monitor" : "action") }}><span>{m.team_a_name} × {m.team_b_name}<span className="muted block text-xs font-normal">{new Date(m.created_at).toLocaleDateString("pt-BR")} · {m.finished_at ? "Finalizada" : "Em andamento"}</span></span><span aria-hidden="true">→</span></button>)}</div>}</section></> : <><div className="panel flex flex-wrap items-center justify-between gap-3 p-4"><div><button type="button" className="muted mb-1 text-sm underline" onClick={() => { setMatchId(""); setPreviewMatch(null); setPreviewRecords([]); setMessage("") }}>Todas as partidas</button><h2 className="text-xl font-black">{match.team_a_name} <span className="muted">×</span> {match.team_b_name}</h2><p className="muted text-sm">{previewMatch ? "Modo de teste · registros temporários, não salvos" : `${match.finished_at ? "Partida finalizada" : "Partida em andamento"} · dados salvos na conta`}</p></div><div className="flex flex-wrap items-center gap-2"><label className="flex items-center gap-2 text-sm font-semibold">Set<select className="field w-auto" value={setNumber} onChange={e => changeSet(Number(e.target.value))}>{Array.from({ length: match.set_limit }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}{match.closed_sets.includes(n) ? " · encerrado" : ""}</option>)}</select><span className="muted text-xs font-normal">até {setTarget(match.set_targets, setNumber)} pts</span></label>{!match.finished_at && tab === "action" && <button type="button" className="button text-sm" disabled={busy || setClosed} onClick={() => void undoAction()}>Desfazer última ação</button>}{!match.finished_at && (setClosed ? <button type="button" className="button text-sm" disabled={busy} onClick={() => void reopenSet()}>Reabrir set</button> : <button type="button" className="button text-sm" disabled={busy} onClick={() => void closeSet()}>Encerrar set</button>)}{!match.finished_at && !previewMatch && <button type="button" className="button text-sm" disabled={busy} onClick={() => void finish()}>Finalizar partida</button>}</div></div><nav aria-label="Áreas da partida" className="flex flex-wrap gap-2">{([{ id: "action", label: "Coletor 1 · Ações", icon: Activity }, { id: "spatial", label: "Coletor 2 · Trajetórias", icon: Map }, { id: "monitor", label: "Acompanhamento", icon: BarChart3 }] as const).map(item => <button type="button" key={item.id} disabled={!!match.finished_at && item.id !== "monitor"} aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)} className={`button flex items-center gap-2 text-sm ${tab === item.id ? "active" : ""}`}><item.icon size={16} />{item.label}</button>)}</nav>{setClosed && !match.finished_at && tab !== "monitor" && <p role="status" className="panel p-3 text-sm">O set {setNumber} está encerrado e não aceita novos registros. Use &quot;Reabrir set&quot; para corrigir ou escolha outro set.</p>}{tab === "action" && !match.finished_at && <ActionCollector key={match.id} match={match} setNumber={setNumber} save={save} rotate={rotate} busy={busy || setClosed} records={previewMatch ? previewRecords : (records ?? [])} />}{tab === "spatial" && !match.finished_at && <SpatialCollector key={match.id} match={match} setNumber={setNumber} save={save} busy={busy || setClosed} records={previewMatch ? previewRecords : (records ?? [])} />}{(tab === "monitor" || match.finished_at) && (previewMatch ? <Monitor match={match} records={previewRecords} /> : records ? <Monitor match={match} records={records} /> : <p className="muted">Carregando registros...</p>)}</>}
     </div></main>
 }

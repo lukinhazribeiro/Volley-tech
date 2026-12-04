@@ -6,8 +6,12 @@ import { TeamEditor } from "@/components/scout-action/team-editor"
 import { createTeam, type TeamConfig } from "@/lib/video-scout/match"
 import { presetToTeam } from "@/lib/video-scout/team-presets"
 import { listTeamPresets, saveTeamPreset } from "@/lib/observe-volleyball/data"
+import { clampSetLimit, defaultSetTargets, MAX_SETS, MIN_SETS, type SetSettings } from "@/lib/observe-volleyball/sets"
 
-export function MatchSetup({ onStart, onPreview, busy }: { onStart: (a: TeamConfig, b: TeamConfig) => void; onPreview: (a: TeamConfig, b: TeamConfig) => void; busy: boolean }) {
+export function MatchSetup({ onStart, onPreview, busy }: { onStart: (a: TeamConfig, b: TeamConfig, sets: SetSettings) => void; onPreview: (a: TeamConfig, b: TeamConfig, sets: SetSettings) => void; busy: boolean }) {
+  const [setLimit, setSetLimit] = useState(MAX_SETS)
+  const [targets, setTargets] = useState(() => defaultSetTargets(MAX_SETS))
+  const sets: SetSettings = { set_limit: setLimit, set_targets: targets }
   const { data: presets, error, mutate } = useSWR("observe-presets", listTeamPresets)
   const [teams, setTeams] = useState(() => ({ A: createTeam("casa", "Equipe A"), B: createTeam("adversario", "Equipe B") }))
   const [selected, setSelected] = useState({ A: "", B: "" })
@@ -45,7 +49,17 @@ export function MatchSetup({ onStart, onPreview, busy }: { onStart: (a: TeamConf
       <p className="muted text-sm">{teams[side].players.length} atletas · {Object.values(teams[side].formation).filter(Boolean).length} em quadra</p>
       <div className="flex flex-wrap gap-2"><button type="button" className="button text-sm" onClick={() => setEditing(side)}>Configurar equipe</button><button type="button" className="button text-sm" disabled={!!saving || busy} onClick={() => void saveTeam(side)}>{saving === side ? "Salvando..." : "Salvar na biblioteca"}</button></div>
     </div>)}</div>
-    <div className="flex flex-wrap gap-2"><button type="button" onClick={() => onStart(teams.A, teams.B)} disabled={busy || !teams.A.name.trim() || !teams.B.name.trim()} className="button primary">Criar partida</button><button type="button" onClick={() => onPreview(teams.A, teams.B)} disabled={busy} className="button">Experimentar painéis</button></div>
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-[var(--obs-border)] p-3">
+      <legend className="px-1 text-sm font-bold">Formato do jogo</legend>
+      <label className="flex items-center gap-2 text-sm font-semibold">Máximo de sets
+        <select className="field w-auto" value={setLimit} onChange={e => { const limit = clampSetLimit(Number(e.target.value)); setSetLimit(limit); setTargets(defaultSetTargets(limit)) }}>{Array.from({ length: MAX_SETS - MIN_SETS + 1 }, (_, i) => MIN_SETS + i).map(n => <option key={n} value={n}>{n} sets</option>)}</select>
+      </label>
+      <div className="flex flex-wrap gap-3">{Array.from({ length: setLimit }, (_, i) => <label key={i} className="flex flex-col gap-1 text-sm font-semibold">Set {i + 1} · pontos
+        <input type="number" inputMode="numeric" min={5} max={50} className="field w-24" value={targets[i]} onChange={e => { const value = Math.min(50, Math.max(5, Math.round(Number(e.target.value)) || 25)); setTargets(current => current.map((t, idx) => idx === i ? value : t)) }} />
+      </label>)}</div>
+      <p className="muted text-sm">Padrão: sets de 25 pontos e set decisivo de 15. Ajuste qualquer set para um formato personalizado; o set só fecha com 2 pontos de diferença.</p>
+    </fieldset>
+    <div className="flex flex-wrap gap-2"><button type="button" onClick={() => onStart(teams.A, teams.B, sets)} disabled={busy || !teams.A.name.trim() || !teams.B.name.trim()} className="button primary">Criar partida</button><button type="button" onClick={() => onPreview(teams.A, teams.B, sets)} disabled={busy} className="button">Experimentar painéis</button></div>
     <p className="muted text-sm">As equipes iniciais têm atletas genéricos: configure-as ou carregue equipes salvas antes de uma partida real. A partida é salva na sua conta; no modo de teste, os registros são temporários e não vão para o histórico.</p>
     {editing && <TeamEditor team={teams[editing]} title={`Configurar equipe ${editing}`} accent={editing === "A" ? "sky" : "orange"} onChange={patch => { setTeams(current => ({ ...current, [editing]: { ...current[editing], ...patch } })); setSelected(current => ({ ...current, [editing]: "" })) }} onClose={() => setEditing(null)} />}
   </section>
