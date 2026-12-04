@@ -56,6 +56,10 @@ export async function addRecord(record: NewRecord) {
   const { error } = await createClient().from("observe_records").insert({ ...record, user_id: await userId() })
   if (error) throw new Error(error.message)
 }
+export async function deleteAction(matchId: string, id: string) {
+  const { data, error } = await createClient().from("observe_records").delete().eq("match_id", matchId).eq("id", id).eq("collector", "action").select("id")
+  if (error || !data?.length) throw new Error("Não foi possível desfazer a ação. Atualize a partida e tente novamente.")
+}
 export async function updateMatch(id: string, changes: Partial<Pick<ObserveMatch, "team_a" | "team_b" | "finished_at">>) {
   const { error } = await createClient().from("observe_matches").update(changes).eq("id", id)
   if (error) throw new Error(error.message)
@@ -84,7 +88,7 @@ export function buildObserveCandidates(matches: ObserveMatch[], records: Observe
           else if (action.result === "ponto" && action.skill !== "bloqueio") bucket.ponto++
           else bucket.certo++
         }
-        if (!Object.values(stats).some(s => s.total)) continue
+        if (!actions.length) continue
         const { tp, te, tg } = playerStats(actions, player.number)
         candidates.push({ fullName: player.name.trim(), team: team.name, category: "", position: player.role ?? "", playerNumber: player.number, competition: `${match.team_a_name} x ${match.team_b_name}`, season: new Date(match.created_at).getFullYear().toString(), matchDate: match.created_at.slice(0, 10), stats, tgp: tp + te ? computeTGP({ tp, te, tg }) : null, fingerprint: `observe:${match.id}:${side}:${player.number}`, raw: { source: "observe_volleyball", matchId: match.id, side, number: player.number } })
       }

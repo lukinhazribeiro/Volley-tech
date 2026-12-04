@@ -5,9 +5,20 @@ import { attackDirection } from "../lib/observe-volleyball/attack-directions.ts"
 import { playerStats } from "../lib/observe-volleyball/player-stats.ts"
 import { computeTGP } from "../lib/tgp.ts"
 import { appendPairedRecord } from "../lib/observe-volleyball/pair-records.ts"
+import { currentServingSide, onCourtSetter } from "../lib/observe-volleyball/lineup.ts"
 
 let id = 0
 const action = (skill, result, side, set = 1, match = "match") => ({ id: String(++id), match_id: match, collector: "action", skill, result, side, set_number: set })
+
+test("saque acompanha erro do central e identifica o levantador em quadra", () => {
+  const records = [action("saque", "erro", "A")]
+  assert.equal(currentServingSide(records, 1, "A"), "B")
+  assert.equal(currentServingSide(records, 2, "A"), "A")
+  const team = { players: [{ id: "one", role: "levantador", number: 1 }, { id: "two", role: "levantador", number: 2 }], formation: { P1: "one", P2: "two" } }
+  assert.equal(onCourtSetter(team).player.id, "one")
+  team.formation.P1 = null
+  assert.equal(onCourtSetter(team).player.id, "two")
+})
 
 test("associa em sequência sem aguardar a equipe escolhida no coletor espacial", () => {
   const first = { ...action("saque", "certo", "B"), linked_action_id: null }
