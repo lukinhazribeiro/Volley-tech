@@ -29,16 +29,6 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     features: ["Dois coletores", "Mapeamento", "Histórico"],
   },
   {
-    key: "scout-volleyball",
-    title: "Scout Volleyball",
-    tag: "Análise de desempenho",
-    description: "Registro e análise de scout das partidas e fundamentos do time em tempo real.",
-    href: "/scout-volleyball",
-    image: "/images/hub-scout-volleyball.jpg",
-    accent: "#38bdf8",
-    features: ["Tempo real", "Por fundamento", "Sincronização"],
-  },
-  {
     key: "attack-position",
     title: "Attack Position",
     tag: "Inteligência tática",
