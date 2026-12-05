@@ -220,7 +220,7 @@ export async function buildReportPdf(input: ReportPdfInput) {
   }
 
   function outcomeBox(x: number, y: number, w: number, h: number, outcome: Outcome, labels: [string, string, string]) {
-    const items: Array<[string, number, Rgb]> = [[labels[0], outcome.ponto, GREEN], [labels[1], outcome.certo, BLUE], [labels[2], outcome.erro, RED]]
+    const items = ([[labels[0], outcome.ponto, GREEN], [labels[1], outcome.certo, BLUE], [labels[2], outcome.erro, RED]] as Array<[string, number, Rgb]>).filter(([label]) => label)
   const rowH = 4.2
   items.forEach(([label, n, color], i) => {
   const ry = y + i * (rowH + 0.8)
@@ -232,7 +232,7 @@ export async function buildReportPdf(input: ReportPdfInput) {
       put(String(n), x + w - 10, ry + 3.2, 5.6, INK, "bold", "right")
       put(percent(n, outcome.total), x + w - 1.2, ry + 3.2, 5, MUTED, "normal", "right")
     })
-  const boxY = y + 3 * (rowH + 0.8)
+  const boxY = y + items.length * (rowH + 0.8)
   const boxH = Math.max(8, y + h - boxY)
     fillC(NAVY)
     doc.roundedRect(x, boxY, w, boxH, 1, 1, "F")
@@ -453,8 +453,47 @@ export async function buildReportPdf(input: ReportPdfInput) {
   if (report.setScores.length) table({ x: colX(3) + 2, y: cy, w: colW - 4, fs: 5.2, head: ["Set", teamName, opponentName], rows: report.setScores.map(s => [s.set, s.team, s.opponent]) })
   else put("Nenhum set com registros.", colX(3) + 3, cy + 4, 5.4, MUTED)
 
-  // Observações e planilha dos atletas
+  // Defesa e rally (K1, K2, K3)
   let y = bottomY + BOTTOM_H + GAP
+  const { defense, rally } = report
+  const defenseH = Math.max(40, 8.5 + 5 + (Math.max(defense.types.length, defense.origins.length) + 2) * 2.8 + 2.5)
+  if (y + defenseH > BOTTOM) y = newPage()
+  band(BODY_X, y, BODY_W, defenseH, "Análise da defesa — origem e destino", [
+    { title: "Contexto da defesa", render: (x, yy, w) => { rowsTable(defense.types, "Contexto", x, yy, w, 5) } },
+    { title: "Origem (posição do defensor)", render: (x, yy, w) => { rowsTable(defense.origins, "Origem", x, yy, w, 5) } },
+    { title: "Destino da defesa (9 zonas)", render: (x, yy, w, h) => heat(x, yy, w, Math.min(9, (h - 2) / 3), defense.zones, defense.zoneTotal) },
+    { title: "Resultado da defesa", render: (x, yy, w, h) => {
+      outcomeBox(x, yy, w, h - 5, defense.outcome, ["Certas", "", "Com erro"])
+      const note: string[] = doc.splitTextToSize(`Ataques certos do adversário defendidos: ${defense.vsAttack.total} (${defense.vsAttack.certa} com defesa certa, ${defense.vsAttack.errada} com defesa errada)`, w)
+      note.slice(0, 2).forEach((line, i) => put(line, x, yy + h - 3.6 + i * 2, 4.4, MUTED))
+    } },
+  ])
+  y += defenseH + GAP
+
+  const rallyH = 46
+  if (y + rallyH > BOTTOM) y = newPage()
+  band(BODY_X, y, BODY_W, rallyH, "Transição e rally — K1, K2 e K3", [
+    { title: "Tipos de rally", render: (x, yy, w) => { table({ x, y: yy, w, fs: 5, head: ["Tipo", "Qtd.", "%"], rows: rally.rows.map(r => [r.short, r.count, `${r.pct}%`]), foot: ["Total", rally.total, rally.total ? "100%" : "0%"], colW: { 1: 8, 2: 9 } }) } },
+    { title: "Side-out e break point", render: (x, yy, w) => {
+      table({ x, y: yy, w, fs: 5, head: ["Situação", "Ganhos", "%"], rows: [
+        ["Side-out (recebendo)", `${rally.sideOut.won}/${rally.sideOut.total}`, `${rally.sideOut.efficiency}%`],
+        ["Break point (sacando)", `${rally.breakPoint.won}/${rally.breakPoint.total}`, `${rally.breakPoint.efficiency}%`],
+        ...rally.passRows.map(r => [`Com ${r.label.toLowerCase()}`, `${r.won}/${r.rallies}`, `${r.efficiency}%`]),
+      ], colW: { 1: 11, 2: 9 } })
+    } },
+    { title: "Eficiência por tipo de rally", render: (x, yy, w) => {
+      const end = table({ x, y: yy, w, fs: 5, head: ["Tipo", "Qtd.", "Ganhos", "Perdas", "Efic."], rows: rally.rows.map(r => [r.label, r.count, r.won, r.lost, `${r.efficiency}%`]), foot: ["Total", rally.total, rally.won, rally.lost, `${rally.efficiency}%`], colW: { 1: 8, 2: 11, 3: 11, 4: 10 } })
+      const note: string[] = doc.splitTextToSize("K1: side-out direto, sem defesa. K2: quem sacou defende e contra-ataca. K3: o rally continua depois do contra-ataque.", w)
+      note.forEach((line, i) => put(line, x, end + 3 + i * 2, 4.4, MUTED))
+    } },
+    { title: "Resultado dos rallies", render: (x, yy, w, h) => {
+      outcomeBox(x, yy, w, h - 4, { ponto: rally.won, certo: 0, erro: rally.lost, total: rally.total, efficiency: rally.efficiency }, ["Ganhos", "", "Perdidos"])
+      put(`Maior rally: ${rally.longest} defesa${rally.longest === 1 ? "" : "s"}`, x, yy + h - 1.2, 4.6, MUTED)
+    } },
+  ])
+  y += rallyH + GAP
+
+  // Observações e planilha dos atletas
   const noteLines: string[] = (() => {
     doc.setFont("helvetica", "italic")
     doc.setFontSize(7)

@@ -72,9 +72,9 @@ export function SetLines({ data, series }: { data: SetLinePoint[]; series: Serie
   </div>
 }
 
-export function PositionBars({ rows }: { rows: Array<PositionRow & { errors?: number }> }) {
+export function PositionBars({ rows, label = "Distribuição por posição" }: { rows: Array<PositionRow & { errors?: number }>; label?: string }) {
   const max = Math.max(1, ...rows.map(r => r.count))
-  return <div className="obs-dash-bars" role="img" aria-label={`Distribuição por posição: ${rows.map(r => `${r.position} ${r.pct}%`).join(", ")}`}>
+  return <div className="obs-dash-bars" role="img" aria-label={`${label}: ${rows.map(r => `${r.position} ${r.pct}%`).join(", ")}`}>
     {rows.map(r => <div key={r.position}>
       <b>{r.count ? `${r.pct}%` : "—"}</b>
       <div><i style={{ height: `${(r.count / max) * 100}%` }} /></div>
