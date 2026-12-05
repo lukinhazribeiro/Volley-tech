@@ -1,12 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import useSWR from "swr"
 import { ArrowLeft, Activity, Map, BarChart3 } from "lucide-react"
 import { rotateTeamClockwise, type TeamConfig } from "@/lib/video-scout/match"
-import { serveGainedBy } from "@/lib/observe-volleyball/lineup"
-import { addRecord, createMatch, deleteAction, listMatches, listRecords, updateMatch, type NewRecord, type ObserveMatch, type ObserveRecord, type Side } from "@/lib/observe-volleyball/data"
+import { reconcileSettings, serveGainedBy } from "@/lib/observe-volleyball/lineup"
+import { addRecord, applyRecordFixes, createMatch, deleteAction, listMatches, listRecords, updateMatch, type NewRecord, type ObserveMatch, type ObserveRecord, type Side } from "@/lib/observe-volleyball/data"
 import { MatchSetup } from "./match-setup"
 import { ActionCollector } from "./action-collector"
 import { SpatialCollector } from "./spatial-collector"
@@ -18,6 +18,7 @@ import { closeSetChanges, reopenSetChanges, setsWon, setTarget, setWinner, type 
 import "./observe.css"
 
 type Tab = "action" | "spatial" | "monitor"
+const attemptedFixes = new Set<string>()
 const rotateTeamBack = (team: TeamConfig) => Array.from({ length: 5 }).reduce<TeamConfig>(current => rotateTeamClockwise(current), team)
 
 export function ObserveApp() {
@@ -30,8 +31,21 @@ export function ObserveApp() {
   const [tab, setTab] = useState<Tab>("action")
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
-  const { data: records, error: recordsError, mutate: refreshRecords } = useSWR(matchId ? ["observe-records", matchId] : null, ([, id]: [string, string]) => listRecords(id), { refreshInterval: 2500 })
+  async function loadRecords(id: string) {
+    const rows = await listRecords(id)
+    const owner = matches?.find(m => m.id === id)
+    if (!owner) return rows
+    const { fixes } = reconcileSettings(rows, owner)
+    const pending = fixes.filter(fix => !attemptedFixes.has(fix.id))
+    if (pending.length) {
+      pending.forEach(fix => attemptedFixes.add(fix.id))
+      await applyRecordFixes(pending).catch(() => undefined)
+    }
+    return rows
+  }
+  const { data: rawRecords, error: recordsError, mutate: refreshRecords } = useSWR(matchId ? ["observe-records", matchId] : null, ([, id]: [string, string]) => loadRecords(id), { refreshInterval: 2500 })
   const match = previewMatch ?? matches?.find(m => m.id === matchId)
+  const records = useMemo(() => (rawRecords && match ? reconcileSettings(rawRecords, match).records : rawRecords), [rawRecords, match])
   const setClosed = !!match?.closed_sets.includes(setNumber)
   const [editingScore, setEditingScore] = useState(false)
   function preview(teamA: TeamConfig, teamB: TeamConfig, sets: SetSettings) {
