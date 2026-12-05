@@ -43,8 +43,14 @@ function OpponentPanel({ records, side, setNumber }: { records: ObserveRecord[];
     ["Erros do adversário", events.filter(e => e.winner === side && e.kind === "erro").length],
   ]
   const total = rows.reduce((sum, [, n]) => sum + n, 0)
+  const colors = ["var(--obs-accent)", "var(--obs-blue)", "#b4c4d1"]
+  let start = 0
+  const stops = rows.map(([, n], index) => { const from = start; start += total ? n / total * 100 : 0; return `${colors[index]} ${from}% ${start}%` }).join(", ")
   return <Panel title="Adversário" icon={Volleyball}>
-    {total === 0 ? <p className="obs-empty">Nenhum ponto registrado neste filtro.</p> : <div className="obs-evolution">{rows.map(([label, n]) => <div key={label}><span>{label}</span><div><i style={{ width: `${n / total * 100}%` }} /></div><b>{n} ({percent(n, total)})</b></div>)}</div>}
+    {total === 0 ? <p className="obs-empty">Nenhum ponto registrado neste filtro.</p> : <div className="obs-ring-wrap">
+      <div className="obs-ring" role="img" aria-label={rows.map(([label, n]) => `${label}: ${n}`).join(", ")} style={{ background: `conic-gradient(${stops})` }}><div><strong>{total}</strong><span>pontos</span></div></div>
+      <div className="obs-breakdown">{rows.map(([label, n], index) => <div key={label}><span className={`obs-key key-${index}`} aria-hidden="true" /><span>{label}</span><strong>{n} <small>({percent(n, total)})</small></strong></div>)}</div>
+    </div>}
     <p className="obs-caption">Pontos do adversário: {rows[0][1] + rows[1][1]} · Erros dele que viraram ponto para nós: {rows[2][1]}</p>
   </Panel>
 }
