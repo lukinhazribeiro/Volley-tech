@@ -57,6 +57,13 @@ export async function addRecord(record: NewRecord) {
   const { error } = await createClient().from("observe_records").insert({ ...record, user_id: await userId() })
   if (error) throw new Error(error.message)
 }
+export type RecordFix = Pick<ObserveRecord, "id" | "side" | "player_number" | "player_name" | "position">
+export async function applyRecordFixes(fixes: RecordFix[]) {
+  const client = createClient()
+  const results = await Promise.all(fixes.map(({ id, ...patch }) => client.from("observe_records").update(patch).eq("id", id)))
+  const failed = results.find(result => result.error)
+  if (failed?.error) throw new Error(failed.error.message)
+}
 export async function deleteAction(matchId: string, id: string) {
   const { data, error } = await createClient().from("observe_records").delete().eq("match_id", matchId).eq("id", id).eq("collector", "action").select("id")
   if (error || !data?.length) throw new Error("Não foi possível desfazer a ação. Atualize a partida e tente novamente.")
