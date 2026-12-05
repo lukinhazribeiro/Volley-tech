@@ -17,8 +17,8 @@ export function SpatialCollector({ match, setNumber, save, busy, records }: { ma
   const [detail, setDetail] = useState("")
   const origins = skill === "saque" ? ["P5", "P6", "P1"] : ["P4", "P3", "P2", "P5", "P6", "P1"]
   const autoDirection = skill === "ataque" ? attackDirection(origin || null, destination) : null
-  const details = skill === "saque" ? ["Chão", "Flutuante", "Viagem"] : ["Diagonal longa", "Diagonal média", "Diagonal curta", "Pingo cruzado", "Pingo paralelo", "Pingo centralizado"]
-  const manualDetails = ["Paralela", "Paragonal", "Bloqueio"]
+  const details = skill === "saque" ? ["Chão", "Flutuante", "Viagem"] : ["Diagonal longa", "Diagonal média", "Diagonal curta", "Pingo cruzado", "Pingo paralelo", "Pingo centralizado", "Paragonal", "Reto"]
+  const manualDetails = ["Paralela", "Bloqueio"]
   const needsManual = skill === "ataque" && !!origin && destination !== null && !autoDirection
   const finalDetail = autoDirection ?? detail
   const skillLabel = { saque: "Saques", ataque: "Ataques" }[skill]

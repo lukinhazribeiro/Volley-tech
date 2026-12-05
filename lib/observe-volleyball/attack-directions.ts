@@ -1,6 +1,8 @@
-export type AttackDirection = "Diagonal longa" | "Diagonal média" | "Diagonal curta" | "Pingo cruzado" | "Pingo centralizado" | "Pingo paralelo"
+export type AttackDirection = "Diagonal longa" | "Diagonal média" | "Diagonal curta" | "Pingo cruzado" | "Pingo centralizado" | "Pingo paralelo" | "Paragonal" | "Reto"
 
 export const attackDirectionColors: Record<AttackDirection, string> = {
+  "Paragonal": "#7c3aed",
+  "Reto": "#2563eb",
   "Diagonal longa": "#dc2626",
   "Diagonal média": "#ea580c",
   "Diagonal curta": "#b45309",
@@ -20,15 +22,15 @@ export const destinationZones = [2, 3, 4, 9, 8, 7, 1, 6, 5] as const
 
 const leftSide: Partial<Record<number, AttackDirection>> = {
   1: "Diagonal longa", 9: "Diagonal média", 2: "Diagonal curta",
-  3: "Pingo cruzado", 7: "Pingo paralelo", 8: "Pingo centralizado",
+  3: "Pingo cruzado", 7: "Pingo paralelo", 8: "Pingo centralizado", 6: "Paragonal",
 }
 const rightSide: Partial<Record<number, AttackDirection>> = {
   5: "Diagonal longa", 7: "Diagonal média", 4: "Diagonal curta",
-  3: "Pingo cruzado", 9: "Pingo paralelo", 8: "Pingo centralizado",
+  3: "Pingo cruzado", 9: "Pingo paralelo", 8: "Pingo centralizado", 6: "Paragonal",
 }
 const middle: Partial<Record<number, AttackDirection>> = {
   1: "Diagonal longa", 5: "Diagonal longa", 9: "Diagonal média", 7: "Diagonal média",
-  4: "Pingo cruzado", 2: "Pingo cruzado", 8: "Pingo centralizado",
+  4: "Pingo cruzado", 2: "Pingo cruzado", 8: "Pingo centralizado", 6: "Reto",
 }
 
 export function attackDirection(origin: string | null, destination: number | null): AttackDirection | null {
