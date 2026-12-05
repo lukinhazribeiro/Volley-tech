@@ -104,10 +104,10 @@ function makeRows(entries: Array<[string, string, number]>, total: number): Row[
   return entries.map(([key, label, count]) => ({ key, label, count, pct: pct(count, total) }))
 }
 
-type PointEvent = { winner: Side; kind: "ponto" | "erro"; skill: Skill; set: number }
+export type PointEvent = { winner: Side; kind: "ponto" | "erro"; skill: Skill; set: number }
 
 // Espelha matchScore: cada ponto do placar com a ação que o originou.
-function pointEvents(raw: ObserveRecord[]): PointEvent[] {
+export function pointEvents(raw: ObserveRecord[]): PointEvent[] {
   const actions = effectiveRecords(raw).filter(r => r.collector === "action")
   const events: PointEvent[] = []
   for (let i = 0; i < actions.length; i++) {
