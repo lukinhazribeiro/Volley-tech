@@ -146,3 +146,5 @@
 .observe .obs-lcd-digits b { text-shadow:0 0 10px currentColor; }
 .observe .obs-lcd-digits i { font-style:normal; color:#475569; }
 .observe .obs-lcd small { margin-left:auto; color:#b4c4d1; font-size:12px; }
+@keyframes obs-click-glow { 0% { box-shadow:0 0 0 2px #fff, 0 0 22px 6px var(--obs-accent), inset 0 0 18px 4px var(--obs-accent); filter:brightness(1.35); } 100% { box-shadow:0 0 0 0 transparent, 0 0 0 0 transparent, inset 0 0 0 0 transparent; filter:brightness(1); } }
+.observe .obs-glow { animation:obs-click-glow .55s ease-out; }
