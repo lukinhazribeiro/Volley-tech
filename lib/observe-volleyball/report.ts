@@ -2,6 +2,9 @@ import type { ObserveMatch, ObserveRecord, Side, Skill } from "./data"
 import type { TeamConfig } from "@/lib/video-scout/match"
 import { computeTGP } from "@/lib/tgp"
 import { attackDirection } from "./attack-directions"
+import { attackDefenseLinks } from "./attack-defense"
+import { buildRallyData, type RallyData } from "./rally-analysis"
+import { buildDefense, type DefenseData } from "./skill-dashboards"
 import { playerStats } from "./player-stats"
 import { effectiveRecords, linkedBlockError, matchScore } from "./scoring"
 
@@ -66,7 +69,19 @@ export type Row = { key: string; label: string; count: number; pct: number }
 export type Gauge = { label: string; pct: number; detail: string }
 export type Outcome = { ponto: number; certo: number; erro: number; total: number; efficiency: number }
 export type SkillBlock = { types: Row[]; origins: Row[]; zones: Record<number, number>; zoneTotal: number; outcome: Outcome }
+export type DefenseBlock = {
+  data: DefenseData
+  types: Row[]
+  origins: Row[]
+  zones: Record<number, number>
+  zoneTotal: number
+  outcome: Outcome
+  // Ataques certos do adversário que a nossa equipe defendeu (o ataque continua certo, com defesa certa ou errada).
+  vsAttack: { total: number; certa: number; errada: number }
+}
 export type Report = {
+  defense: DefenseBlock
+  rally: RallyData
   gauges: Gauge[]
   opponentPoints: { total: number; rows: Row[] }
   setting: { rows: Row[]; errors: number; total: number; byKey: Record<string, number> }
@@ -198,7 +213,25 @@ export function buildReport(match: ObserveMatch, raw: ObserveRecord[], side: Sid
   const pointsManual = score[side] - mineEvents.length
   if (pointsManual !== 0) pointRows.push(["manual", "Ajuste manual do placar", pointsManual])
 
+  const defenseData = buildDefense(raw, side, setNumber)
+  const defenseSpatial = spatial.filter(r => r.skill === "defesa")
+  const baseDefenseOrigins = ["P1", "P2", "P3", "P4", "P5", "P6"]
+  const extraDefenseOrigins = Array.from(new Set(defenseSpatial.map(r => r.origin).filter((o): o is string => Boolean(o) && !baseDefenseOrigins.includes(o as string))))
+  const defenseZones: Record<number, number> = {}
+  for (const r of defenseSpatial) if (r.destination !== null) defenseZones[r.destination] = (defenseZones[r.destination] ?? 0) + 1
+  const defenseLinks = (set === undefined ? sets : [set]).flatMap(n => attackDefenseLinks(raw, opp, n)).filter(link => link.defense)
+
   return {
+    defense: {
+      data: defenseData,
+      types: defenseData.rows.map(r => ({ key: r.key, label: `${r.short} · ${r.label}`, count: r.count, pct: r.pct })),
+      origins: makeRows([...baseDefenseOrigins, ...extraDefenseOrigins].map(key => [key, key, defenseSpatial.filter(r => r.origin === key).length]), defenseSpatial.length),
+      zones: defenseZones,
+      zoneTotal: Object.values(defenseZones).reduce((sum, n) => sum + n, 0),
+      outcome: { ponto: defenseData.positive, certo: 0, erro: defenseData.errors, total: defenseData.total, efficiency: defenseData.efficiency },
+      vsAttack: { total: defenseLinks.length, certa: defenseLinks.filter(l => l.defenseOutcome === "certa").length, errada: defenseLinks.filter(l => l.defenseOutcome === "errada").length },
+    },
+    rally: buildRallyData(raw, side, setNumber),
     gauges,
     opponentPoints: { total: score[opp], rows: makeRows(oppRows, score[opp]) },
     setting: { rows: makeRows(settingKeys.map(key => [key, resultLabels[key], byKey[key]]), settingTotal), errors: settingActions.filter(r => r.result === "erro").length, total: settingTotal, byKey },

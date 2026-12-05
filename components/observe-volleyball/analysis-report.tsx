@@ -18,7 +18,7 @@ export function AnalysisReport({ match, records, side, setNumber }: { match: Obs
   const opponentName = side === "A" ? match.team_b_name : match.team_a_name
   const team = side === "A" ? match.team_a : match.team_b
   const teamActions = useMemo(() => effectiveRecords(records).filter(r => r.collector === "action" && r.side === side && (setNumber === "all" || r.set_number === Number(setNumber))), [records, side, setNumber])
-  const { serve, attack, opponentPoints, setting } = report
+  const { serve, attack, opponentPoints, setting, defense, rally } = report
   const opponentColors = [donutColors[0], donutColors[1], donutColors[2]]
 
   const pdfInput = { match, report, side, setNumber, team, teamActions, notes }
@@ -100,6 +100,36 @@ export function AnalysisReport({ match, records, side, setNumber }: { match: Obs
           </div>
         </div>
 
+        <div className="obs-rpt-stack">
+          <Band title="Análise da defesa — origem e destino" icon={<Shield size={18} aria-hidden="true" />}>
+            <Mini title="Contexto da defesa">{rowsToTable(defense.types, "Contexto")}</Mini>
+            <Mini title="Origem (posição do defensor)">{rowsToTable(defense.origins, "Origem")}</Mini>
+            <Mini title="Destino da defesa (9 zonas)"><ZoneHeat zones={defense.zones} total={defense.zoneTotal} label="Destino da defesa" /></Mini>
+            <Mini title="Resultado da defesa">
+              <OutcomeBox outcome={defense.outcome} labels={["Certas", "", "Com erro"]} />
+              <p className="obs-rpt-note">Ataques certos do adversário defendidos: {defense.vsAttack.total} ({defense.vsAttack.certa} com defesa certa, {defense.vsAttack.errada} com defesa errada)</p>
+            </Mini>
+          </Band>
+          <Band title="Transição e rally — K1, K2 e K3" icon={<Activity size={18} aria-hidden="true" />}>
+            <Mini title="Tipos de rally"><DataTable head={["Tipo", "Qtd.", "%"]} rows={rally.rows.map(r => [r.short, r.count, `${r.pct}%`])} foot={["Total", rally.total, rally.total ? "100%" : "0%"]} /></Mini>
+            <Mini title="Side-out e break point">
+              <DataTable head={["Situação", "Ganhos", "%"]} rows={[
+                ["Side-out (recebendo)", `${rally.sideOut.won}/${rally.sideOut.total}`, `${rally.sideOut.efficiency}%`],
+                ["Break point (sacando)", `${rally.breakPoint.won}/${rally.breakPoint.total}`, `${rally.breakPoint.efficiency}%`],
+                ...rally.passRows.map(r => [`Com ${r.label.toLowerCase()}`, `${r.won}/${r.rallies}`, `${r.efficiency}%`]),
+              ]} />
+            </Mini>
+            <Mini title="Eficiência por tipo de rally">
+              <DataTable head={["Tipo", "Qtd.", "Ganhos", "Perdas", "Efic."]} rows={rally.rows.map(r => [r.label, r.count, r.won, r.lost, `${r.efficiency}%`])} foot={["Total", rally.total, rally.won, rally.lost, `${rally.efficiency}%`]} />
+              <p className="obs-rpt-note">K1: side-out direto, sem defesa. K2: quem sacou defende e contra-ataca. K3: o rally continua depois do contra-ataque.</p>
+            </Mini>
+            <Mini title="Resultado dos rallies">
+              <OutcomeBox outcome={{ ponto: rally.won, certo: 0, erro: rally.lost, total: rally.total, efficiency: rally.efficiency }} labels={["Ganhos", "", "Perdidos"]} />
+              <p className="obs-rpt-note">Maior rally: {rally.longest} defesa{rally.longest === 1 ? "" : "s"}</p>
+            </Mini>
+          </Band>
+        </div>
+
         <div className="obs-rpt-bottom">
           <Card title="Evolução por set" icon={<ClipboardList size={18} aria-hidden="true" />}>
             <p className="obs-rpt-note">Aproveitamento da equipe (ações sem erro)</p>
@@ -138,7 +168,7 @@ export function AnalysisReport({ match, records, side, setNumber }: { match: Obs
 }
 
 function OutcomeBox({ outcome, labels }: { outcome: { ponto: number; certo: number; erro: number; total: number; efficiency: number }; labels: [string, string, string] }) {
-  const items: Array<[string, number, string]> = [[labels[0], outcome.ponto, "ok"], [labels[1], outcome.certo, "mid"], [labels[2], outcome.erro, "bad"]]
+  const items = ([[labels[0], outcome.ponto, "ok"], [labels[1], outcome.certo, "mid"], [labels[2], outcome.erro, "bad"]] as Array<[string, number, string]>).filter(([label]) => label)
   return <div className="obs-rpt-outcome">
     <ul>{items.map(([label, n, tone]) => <li key={label} className={tone}><span>{label}</span><b>{n}</b><small>{outcome.total ? `${Math.round((n / outcome.total) * 100)}%` : "0%"}</small></li>)}</ul>
     <div className="obs-rpt-eff"><span>Eficiência</span><strong>{outcome.efficiency}%</strong></div>
