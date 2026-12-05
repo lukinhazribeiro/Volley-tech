@@ -263,6 +263,30 @@ async function recalcularMensalidadesPendentes(userId: string, atletaId: number)
   await sincronizarMensalidades()
 }
 
+/**
+ * Exclui o atleta definitivamente, junto com vínculos de turma, mensalidades e
+ * presenças. Sempre filtrado pelo dono da conta (userId).
+ */
+export async function deleteAtleta(id: number) {
+  const userId = await getGestaoUserId()
+  const [alvo] = await db
+    .select({ id: atletas.id })
+    .from(atletas)
+    .where(and(eq(atletas.id, id), eq(atletas.userId, userId)))
+  if (!alvo) throw new Error("Atleta não encontrado")
+
+  await db.delete(presencas).where(and(eq(presencas.atletaId, id), eq(presencas.userId, userId)))
+  await db.delete(mensalidades).where(and(eq(mensalidades.atletaId, id), eq(mensalidades.userId, userId)))
+  await db.delete(atletaTurmas).where(and(eq(atletaTurmas.atletaId, id), eq(atletaTurmas.userId, userId)))
+  await db.delete(atletas).where(and(eq(atletas.id, id), eq(atletas.userId, userId)))
+
+  revalidatePath("/gestao/atletas")
+  revalidatePath("/gestao/pagamentos")
+  revalidatePath("/gestao/financeiro")
+  revalidatePath("/gestao/frequencia")
+  revalidatePath("/gestao")
+}
+
 /** Inativa/reativa preservando todo o histórico financeiro e de frequência. */
 export async function toggleAtletaAtivo(id: number, ativo: boolean) {
   const userId = await getGestaoUserId()

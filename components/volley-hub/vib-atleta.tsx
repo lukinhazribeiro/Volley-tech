@@ -3,18 +3,11 @@
 import { useState } from "react"
 import useSWR, { useSWRConfig } from "swr"
 import { AthleteGrid } from "./athlete-grid"
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
-import {
-  Avatar,
-  BackButton,
-  EmptyState,
-  HubCard,
-  PageHeader,
-  ScoreRing,
-  chartAxisTick,
-  chartTooltipStyle,
-} from "./ui"
+import { VibDashboard } from "./vib-dashboard"
+import { Avatar, BackButton, EmptyState, HubCard, PageHeader } from "./ui"
 import { Button } from "@/components/ui/button"
+import { percentuais } from "@/lib/hub/intelligence"
+import { aggregateFundamentals } from "@/lib/hub/stats"
 import { getAthlete, listEntriesForAthlete } from "@/lib/hub/data"
 import { listAssessments } from "@/lib/hub/physical"
 import { computeIGD } from "@/lib/hub/igd"
@@ -150,7 +143,9 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
     const compare = await compareVib({ position: identity.position, birthDate: identity.birthDate, igd })
     const history = await listVibHistory(athleteId!)
 
-    return { athlete, linked, source, syncing, identity, igd, compare, history }
+    const fundamentals = percentuais(aggregateFundamentals(entries.map((e) => e.stats)))
+
+    return { athlete, linked, source, syncing, identity, igd, compare, history, fundamentals }
   })
 
   if (!athleteId) {
@@ -207,17 +202,17 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
             <MissingIdentityNotice missingBirth={!identity.birthDate} missingPosition={group === "outro"} />
           ) : compare && compare.sampleSize > 0 ? (
             <>
-              <VibHero
-                classification={classification}
+              <VibDashboard
+                athleteId={athleteId}
+                name={athlete.full_name}
+                team={athlete.team ?? null}
+                identity={identity}
                 igd={igd}
-                band1Avg={band1Average(compare)}
-                groupLabel={groupLabel}
-                age={age}
-                sampleSize={compare.sampleSize}
-                excellent={compare.isExcellent}
+                classification={classification}
+                compare={compare}
+                history={data.history}
+                fundamentals={data.fundamentals}
               />
-
-              <BandLadder compare={compare} igd={igd} />
 
               <div className="flex justify-end">
                 <SaveHistoryButton
@@ -240,8 +235,6 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
               />
             </HubCard>
           )}
-
-          {data.history.length > 0 && <HistoryTimeline history={data.history} />}
         </>
       )}
     </div>
@@ -527,222 +520,6 @@ function IdentityEditor({
         </Button>
       </div>
     </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Hero — a classificação em destaque (carro-chefe)                    */
-/* ------------------------------------------------------------------ */
-
-function VibHero({
-  classification,
-  igd,
-  band1Avg,
-  groupLabel,
-  age,
-  sampleSize,
-  excellent,
-}: {
-  classification: VibClassification
-  igd: number
-  band1Avg: number | null
-  groupLabel: string
-  age: number | null
-  sampleSize: number
-  excellent: boolean
-}) {
-  const color = classificationColor(classification)
-  const delta = band1Avg != null ? igd - band1Avg : null
-
-  return (
-    <div
-      className="relative overflow-hidden rounded-2xl border p-5"
-      style={{ borderColor: `${color}66`, background: `linear-gradient(135deg, ${color}1f, transparent 70%)` }}
-    >
-      <div className="flex flex-wrap items-center gap-5">
-        <ScoreRing value={igd} size={132} stroke={13} color={color} label="IGD" />
-        <div className="min-w-0 flex-1 basis-56">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--hub-muted)]">
-            VIB • Volley Intelligence Band
-          </p>
-          <div className="mt-1.5 flex items-center gap-2">
-            {excellent && <Crown className="size-7" style={{ color }} />}
-            <span className="text-3xl font-black uppercase italic tracking-tight" style={{ color }}>
-              {VIB_CLASSIFICATION_LABEL[classification]}
-            </span>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {[groupLabel, age != null ? `${age} anos (±1)` : null, `amostra ${sampleSize}`]
-              .filter((v): v is string => Boolean(v))
-              .map((chip) => (
-                <span
-                  key={chip}
-                  className="rounded-md border border-[var(--hub-border-strong)] bg-[var(--hub-bg-deep)] px-2 py-0.5 text-xs font-semibold text-[var(--hub-muted)]"
-                >
-                  {chip}
-                </span>
-              ))}
-          </div>
-        </div>
-
-        <div className="grid w-full grid-cols-2 gap-3 sm:w-auto">
-          <div className="rounded-xl border border-[var(--hub-border-strong)] bg-[var(--hub-bg-deep)] px-4 py-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--hub-muted)]">Média Faixa 1</p>
-            <p className="text-2xl font-black tabular-nums text-[var(--hub-text)]">{band1Avg ?? "—"}</p>
-          </div>
-          <div className="rounded-xl border border-[var(--hub-border-strong)] bg-[var(--hub-bg-deep)] px-4 py-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--hub-muted)]">Diferença</p>
-            <p className={`text-2xl font-black tabular-nums ${delta == null ? "" : delta >= 0 ? "text-emerald-400" : "text-red-400"}`}>
-              {delta == null ? "—" : `${delta >= 0 ? "+" : ""}${delta}`}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Escada das 4 faixas — Faixa 1 (topo) → Faixa 4 (base)               */
-/* ------------------------------------------------------------------ */
-
-function BandLadder({ compare, igd }: { compare: VibCompareResult; igd: number }) {
-  const bands = [1, 2, 3, 4]
-  const athleteBand = compare.isExcellent ? 1 : compare.band
-  const maxAvg = Math.max(igd, ...compare.bandAverages.map((v) => v ?? 0), 1)
-
-  return (
-    <HubCard
-      title="Escada estatística"
-      icon={Layers}
-      description="A população comparável é ordenada pelo IGD e dividida em 4 faixas iguais. A média de cada faixa é dinâmica."
-    >
-      <div className="space-y-2.5">
-        {compare.isExcellent && (
-          <div className="flex items-center justify-between rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <Crown className="size-5 text-emerald-400" />
-              <div>
-                <p className="text-sm font-black uppercase italic text-emerald-300">Excelente</p>
-                <p className="text-[11px] text-emerald-300/80">Acima da média da Faixa 1</p>
-              </div>
-            </div>
-            <span className="rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-black text-black">VOCÊ • {igd}</span>
-          </div>
-        )}
-
-        {bands.map((b) => {
-          const tone = bandTone(b)
-          const avg = compare.bandAverages[b - 1]
-          const isAthlete = athleteBand === b && !compare.isExcellent
-          const width = avg != null ? Math.max(4, Math.round((avg / maxAvg) * 100)) : 0
-          return (
-            <div
-              key={b}
-              className={`rounded-xl border px-4 py-3 transition-colors ${
-                isAthlete ? `${tone.border} ${tone.bg}` : "border-[var(--hub-border)] bg-[var(--hub-bg-deep)]"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className={`flex size-9 items-center justify-center rounded-lg text-base font-black text-black ${tone.bar}`}>
-                    {b}
-                  </span>
-                  <div>
-                    <p className="text-sm font-extrabold uppercase italic text-[var(--hub-text)]">Faixa {b}</p>
-                    <p className={`text-[11px] font-semibold ${tone.text}`}>{BAND_TIER_LABEL[b]}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  {isAthlete && (
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-black text-black ${tone.bar}`}>VOCÊ • {igd}</span>
-                  )}
-                  <div className="text-right">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--hub-muted)]">Média</p>
-                    <p className="text-lg font-black tabular-nums text-[var(--hub-text)]">{avg ?? "—"}</p>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--hub-surface)]">
-                <div className="h-full rounded-full" style={{ width: `${width}%`, background: tone.color }} />
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </HubCard>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Histórico do VIB por temporada                                      */
-/* ------------------------------------------------------------------ */
-
-function HistoryTimeline({
-  history,
-}: {
-  history: {
-    season: string
-    classification: VibClassification
-    athleteIgd: number
-  }[]
-}) {
-  const chartData = [...history]
-    .sort((a, b) => a.season.localeCompare(b.season))
-    .map((h) => ({ season: h.season, igd: h.athleteIgd }))
-
-  return (
-    <HubCard title="Evolução do VIB" description="Classificação registrada por temporada." icon={TrendingUp}>
-      {chartData.length > 1 && (
-        <div className="mb-4 h-48 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-              <defs>
-                <linearGradient id="vib-grad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#ff8a00" stopOpacity={0.45} />
-                  <stop offset="100%" stopColor="#ff8a00" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--hub-border)" vertical={false} />
-              <XAxis dataKey="season" tick={chartAxisTick} axisLine={false} tickLine={false} />
-              <YAxis domain={[0, 100]} tick={chartAxisTick} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={chartTooltipStyle} />
-              <Area
-                type="monotone"
-                dataKey="igd"
-                name="IGD"
-                stroke="#ff8a00"
-                strokeWidth={3}
-                fill="url(#vib-grad)"
-                dot={{ r: 4, fill: "#ff8a00", strokeWidth: 0 }}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-      <div className="space-y-2">
-        {history.map((h) => {
-          const color = classificationColor(h.classification)
-          return (
-            <div
-              key={h.season}
-              className="flex items-center justify-between rounded-xl border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] px-4 py-2.5"
-            >
-              <span className="text-sm font-extrabold uppercase italic text-[var(--hub-text)]">{h.season}</span>
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-[var(--hub-muted)]">IGD {h.athleteIgd}</span>
-                <span
-                  className="rounded-full px-2.5 py-0.5 text-xs font-black uppercase"
-                  style={{ color, background: `${color}22` }}
-                >
-                  {VIB_CLASSIFICATION_LABEL[h.classification]}
-                </span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </HubCard>
   )
 }
 
