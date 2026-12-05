@@ -57,6 +57,29 @@ export async function addRecord(record: NewRecord) {
   const { error } = await createClient().from("observe_records").insert({ ...record, user_id: await userId() })
   if (error) throw new Error(error.message)
 }
+export async function deleteMatch(id: string) {
+  const { data, error } = await createClient().from("observe_matches").delete().eq("id", id).select("id")
+  if (error || !data?.length) throw new Error("Não foi possível excluir a partida. Atualize a lista e tente novamente.")
+}
+// Grava no banco uma partida criada no modo de teste, com todos os registros na ordem em que foram feitos.
+// A associação ação × trajetória é refeita pelos gatilhos do banco, como nos registros ao vivo.
+export async function saveMatchWithRecords(match: ObserveMatch, records: ObserveRecord[]): Promise<ObserveMatch> {
+  const created = await createMatch(match.team_a, match.team_b, { set_limit: match.set_limit, set_targets: match.set_targets })
+  const changes = { current_set: match.current_set, closed_sets: match.closed_sets, score_adjustments: match.score_adjustments }
+  try {
+    await updateMatch(created.id, changes)
+    const owner = await userId()
+    const rows = [...records].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(r => ({ match_id: created.id, user_id: owner, collector: r.collector, side: r.side, set_number: r.set_number, skill: r.skill, player_number: r.player_number, player_name: r.player_name, position: r.position, result: r.result, origin: r.origin, destination: r.destination, detail: r.detail, created_at: r.created_at }))
+    for (let offset = 0; offset < rows.length; offset += 100) {
+      const { error } = await createClient().from("observe_records").insert(rows.slice(offset, offset + 100))
+      if (error) throw new Error(error.message)
+    }
+  } catch (e) {
+    await deleteMatch(created.id).catch(() => undefined)
+    throw e
+  }
+  return { ...created, ...changes }
+}
 export type RecordFix = Pick<ObserveRecord, "id" | "side" | "player_number" | "player_name" | "position">
 export async function applyRecordFixes(fixes: RecordFix[]) {
   const client = createClient()
