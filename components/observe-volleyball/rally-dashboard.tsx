@@ -43,7 +43,7 @@ export function RallyDashboard({ match, records, side, setNumber }: { match: Obs
           <Donut slices={data.rows.map(r => ({ value: r.count, color: r.color, label: r.short }))} total={data.total} caption="rallies" />
           <Legend rows={data.rows.map(r => ({ label: r.label, color: r.color, count: r.count, pct: r.pct }))} />
         </div>
-        <p className="obs-caption">O rally termina no ponto ou erro registrado. O tipo depende de quantas defesas ocorreram antes do ponto.</p>
+        <p className="obs-caption">O rally termina no ponto ou erro registrado. K1: quem recebe passa, levanta, ataca e decide. K2: quem sacou defende e contra-ataca. K3: o rally continua depois do contra-ataque do K2.</p>
       </DashPanel>
       <DashPanel title="Eficiência por Complexo" subtitle={`(${teamName})`} icon={Layers}>
         <div className="obs-table-scroll">
@@ -74,7 +74,7 @@ export function RallyDashboard({ match, records, side, setNumber }: { match: Obs
       </DashPanel>
       <DashPanel title="Rallies por Nº de Defesas" icon={BarChart3}>
         <PositionBars rows={data.byDefenses} label="Rallies por número de defesas" />
-        <p className="obs-caption">0 = K1 ou ponto direto, 1 = K2, 2 ou mais = K3.</p>
+        <p className="obs-caption">0 = K1 ou ponto direto, 1 = K2 (defesa e contra-ataque), 2 ou mais = K3 (continuação após o K2).</p>
       </DashPanel>
       <DashPanel title="Principais Insights" icon={Lightbulb}>
         <Insights items={data.insights} empty="Os insights aparecem quando houver rallies concluídos." />
