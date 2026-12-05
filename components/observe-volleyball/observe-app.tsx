@@ -22,10 +22,13 @@ import "./observe.css"
 function flashClickedButton(event: React.PointerEvent<HTMLElement>) {
   const button = (event.target as HTMLElement).closest<HTMLElement>("button, .button, [role='button']")
   if (!button || (button as HTMLButtonElement).disabled) return
-  button.classList.remove("obs-glow")
-  void button.offsetWidth
-  button.classList.add("obs-glow")
-  button.addEventListener("animationend", () => button.classList.remove("obs-glow"), { once: true })
+  const rect = button.getBoundingClientRect()
+  const flash = document.createElement("span")
+  flash.className = "obs-flash"
+  flash.setAttribute("aria-hidden", "true")
+  Object.assign(flash.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, borderRadius: getComputedStyle(button).borderRadius })
+  document.body.appendChild(flash)
+  flash.addEventListener("animationend", () => flash.remove(), { once: true })
 }
 
 type Tab = "action" | "spatial" | "monitor"
