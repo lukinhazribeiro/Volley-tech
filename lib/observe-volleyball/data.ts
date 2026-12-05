@@ -91,6 +91,10 @@ export async function deleteAction(matchId: string, id: string) {
   const { data, error } = await createClient().from("observe_records").delete().eq("match_id", matchId).eq("id", id).eq("collector", "action").select("id")
   if (error || !data?.length) throw new Error("Não foi possível desfazer a ação. Atualize a partida e tente novamente.")
 }
+export async function deleteSpatial(matchId: string, id: string) {
+  const { data, error } = await createClient().from("observe_records").delete().eq("match_id", matchId).eq("id", id).eq("collector", "spatial").select("id")
+  if (error || !data?.length) throw new Error("Não foi possível desfazer a trajetória. Atualize a partida e tente novamente.")
+}
 export async function updateMatch(id: string, changes: Partial<Pick<ObserveMatch, "team_a" | "team_b" | "finished_at" | "current_set" | "closed_sets" | "score_adjustments">>) {
   const { error } = await createClient().from("observe_matches").update(changes).eq("id", id)
   if (error) throw new Error(error.message)
