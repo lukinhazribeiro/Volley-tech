@@ -236,6 +236,11 @@ export function HubDashboard() {
                 {t(`module.${m.key}.tag`)}
               </p>
               <h3 className="mt-1 font-semibold tracking-tight">{m.title}</h3>
+              {m.subtitleKey ? (
+                <p className="text-xs font-medium" style={{ color: m.accent }}>
+                  {t(m.subtitleKey)}
+                </p>
+              ) : null}
               <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-[var(--hub-muted)]">
                 {t(`module.${m.key}.description`)}
               </p>

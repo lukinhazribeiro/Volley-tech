@@ -10,6 +10,8 @@ export interface VolleyModule {
   title: string
   tag: string
   description: string
+  /** Chave de tradução do subtítulo exibido logo abaixo do título (opcional). */
+  subtitleKey?: string
   href: string
   image: string
   /** Cor de destaque do módulo (usada no badge/índice). */
@@ -23,6 +25,7 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     title: "Observe Volleyball",
     tag: "Coleta integrada",
     description: "Dois coletores conectados para ações, origens e destinos da partida.",
+    subtitleKey: "module.observe-volleyball.subtitle",
     href: "/observe-volleyball",
     image: "/images/observe-volleyball-hub.jpg",
     accent: "#fb923c",
@@ -53,6 +56,7 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     title: "Scout Action",
     tag: "Coleta rápida",
     description: "Coleta simplificada com 3 botões (Ação, Ponto, Erro), rodízio 5x1 e levantamento automáticos.",
+    subtitleKey: "module.scout-action.subtitle",
     href: "/scout-action",
     image: "/images/hub-scout-action.jpg",
     accent: "#fb923c",
