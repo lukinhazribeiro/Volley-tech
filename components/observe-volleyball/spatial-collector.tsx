@@ -4,6 +4,7 @@ import { useState } from "react"
 import { ArrowRight, ArrowLeftRight, Info, Target, Volleyball } from "lucide-react"
 import type { NewRecord, ObserveMatch, ObserveRecord, Side } from "@/lib/observe-volleyball/data"
 import { effectiveRecords } from "@/lib/observe-volleyball/scoring"
+import { attackDefenseLinks } from "@/lib/observe-volleyball/attack-defense"
 
 import { destinationZones } from "@/lib/observe-volleyball/attack-directions"
 
@@ -18,6 +19,7 @@ export function SpatialCollector({ match, setNumber, save, busy, records }: { ma
   const details = skill === "saque" ? ["Chão", "Flutuante", "Viagem"] : ["Paralela", "Paragonal", "Diagonal maior", "Diagonal média", "Diagonal curta", "Pingo", "Bloqueio"]
   const spatial = records.filter(r => r.collector === "spatial" && r.side === side && r.skill === skill)
   const actions = effectiveRecords(records).filter(r => r.collector === "action" && r.side === side && r.skill === skill)
+  const links = skill === "ataque" ? attackDefenseLinks(records, side, setNumber).filter(l => l.defense) : []
   async function submit() {
     if (!origin || !destination || !detail) return
     const ok = await save({ match_id: match.id, collector: "spatial", side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: null, origin, destination, detail })
@@ -32,6 +34,9 @@ export function SpatialCollector({ match, setNumber, save, busy, records }: { ma
       <section className="panel obs-mapping"><p className="obs-instruction"><Info size={21} /> Selecione a <b>ORIGEM</b> e depois o <b>DESTINO</b> (zona 4 a 1).</p><div className="obs-maps"><div className="obs-map"><h3>ORIGEM <small>{skill === "saque" ? "(Fundo da Quadra)" : "(Zona de Ataque)"}</small></h3><div className={`obs-map-court origin ${skill}`}><div className="obs-origin-grid">{origins.map(p => <button type="button" key={p} className={origin === p ? "selected" : ""} aria-pressed={origin === p} onClick={() => setOrigin(p)}>{p}</button>)}</div></div></div><ArrowRight className="obs-map-arrow" aria-hidden="true" /><div className="obs-map"><h3>DESTINO <small>(9 Zonas)</small></h3><div className="obs-map-court destination">{zones.map(z => <button type="button" key={z} className={destination === z ? "selected" : ""} aria-pressed={destination === z} onClick={() => setDestination(z)}>{z}</button>)}</div></div></div></section></div>
     <button className="button primary w-full" type="button" disabled={!origin || !destination || !detail || busy} onClick={() => void submit()}>Registrar {skill}</button>
     <div className="obs-spatial-stats"><section className="panel"><h3>Distribuição por {skill === "saque" ? "Tipo de Saque" : "Direção"}</h3><div className="obs-stat-list">{details.map(name => { const count = spatial.filter(r => r.detail === name).length; return <div key={name}><span>{name}</span><b>{count} ({spatial.length ? Math.round(count / spatial.length * 100) : 0}%)</b></div> })}</div></section><section className="panel"><h3>Distribuição do Destino <small>(9 Zonas)</small></h3><div className="obs-bars">{zones.map(z => { const count = spatial.filter(r => r.destination === z).length; const percent = spatial.length ? Math.round(count / spatial.length * 100) : 0; return <div key={z}><span>{percent}%</span><div className="obs-bar-track"><div style={{ height: `${percent}%` }} /></div><b>{z}</b></div> })}</div></section></div>
+    {skill === "ataque" && <section className="panel"><h3>Ataque certo × defesa <small>(set {setNumber})</small></h3><p className="obs-caption">O ataque certo é sempre contado como certo, com defesa certa ou errada. Registre origem e destino normalmente; a trajetória é associada ao ataque do Coletor 1.</p>
+      <div className="obs-stat-list"><div><span>Ataques certos com defesa</span><b>{links.length}</b></div><div><span>Defesa certa</span><b>{links.filter(l => l.defenseOutcome === "certa").length}</b></div><div><span>Defesa errada</span><b>{links.filter(l => l.defenseOutcome === "errada").length}</b></div><div><span>Trajetória ainda não registrada</span><b>{links.filter(l => !l.trajectory).length}</b></div></div>
+      {links.length > 0 && <div className="obs-stat-list">{links.slice(-6).reverse().map(l => <div key={l.attack.id}><span>{l.attack.player_number != null ? `#${l.attack.player_number} ` : ""}Ataque certo · {l.trajectory ? `${l.trajectory.origin} → zona ${l.trajectory.destination}` : "aguardando origem e destino"}</span><b>Defesa {l.defenseOutcome}{l.defense?.player_number != null ? ` #${l.defense.player_number}` : ""}</b></div>)}</div>}</section>}
     <div className="obs-totals">{[[skill === "saque" ? "Saques" : "Ataques", spatial.length], ["Pontos", actions.filter(r => r.result === "ponto").length], ["Certos", actions.filter(r => r.result === "certo").length], ["Erros", actions.filter(r => r.result === "erro").length]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
   </div>
 }
