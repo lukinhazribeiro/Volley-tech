@@ -81,7 +81,9 @@
 .observe .obs-action-label strong { padding:0 7px; overflow:hidden; text-overflow:ellipsis; }
 .observe .obs-action-results { display:flex; flex:1; gap:6px; min-width:0; }
 .observe .obs-result { flex:1; min-width:0; border:3px solid #ff8a00; border-radius:13px; background:linear-gradient(#174061,#00101f 60%); color:white; padding:8px 3px; font-weight:900; text-transform:uppercase; font-style:italic; font-size:clamp(12px,2.1vw,23px); }
-.observe .obs-result:disabled { opacity:.55; cursor:not-allowed; }
+ .observe .obs-result:disabled { opacity:.55; cursor:not-allowed; }
+ .observe .obs-result.on { background:#ff8a00; color:#00101f; }
+ .observe .obs-result.obs-confirm { flex:0 0 auto; padding-inline:12px; border-color:white; }
 .observe .obs-result:focus-visible { outline:3px solid white; }
 .observe .obs-opponent-select { width:auto; max-width:120px; font-size:12px; }
 .observe .obs-spatial-title { display:flex; gap:20px; align-items:center; text-transform:uppercase; font-style:italic; }
