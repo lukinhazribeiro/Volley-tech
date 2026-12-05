@@ -2,9 +2,15 @@
 
 import { useState } from "react"
 import { Hand, Shield, Target, Users, Volleyball } from "lucide-react"
+import type { TeamConfig } from "@/lib/video-scout/match"
+import { effectiveFormation, rotateTeamClockwise } from "@/lib/video-scout/match"
+import type { Posicao } from "@/lib/video-scout/types"
 import type { NewRecord, ObserveMatch, ObserveRecord, Side, Skill } from "@/lib/observe-volleyball/data"
 import { matchScore } from "@/lib/observe-volleyball/scoring"
-import { currentServingSide } from "@/lib/observe-volleyball/lineup"
+import { currentServingSide, serveGainedBy } from "@/lib/observe-volleyball/lineup"
+import { TeamEditor } from "@/components/scout-action/team-editor"
+
+const positions: Record<Side, Posicao[]> = { A: ["P5", "P4", "P6", "P3", "P1", "P2"], B: ["P2", "P1", "P3", "P6", "P4", "P5"] }
 
 const choices: Array<{ skill: Skill; label: string; icon: typeof Volleyball; results: Array<[string, string]> }> = [
   { skill: "saque", label: "Saque", icon: Hand, results: [["certo", "Certo"], ["ponto", "Ponto"], ["erro", "Erro"]] },
@@ -15,11 +21,17 @@ const choices: Array<{ skill: Skill; label: string; icon: typeof Volleyball; res
   { skill: "defesa", label: "Defesa", icon: Shield, results: [["auto", "Registrar"], ["erro", "Erro"]] },
 ]
 
-type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void }
+const rivalSkills: Array<[Skill, string]> = [["saque", "Saque"], ["ataque", "Ataque"]]
+const rivalResults: Array<[string, string]> = [["ponto", "Ponto"], ["erro", "Erro"]]
 
-// Modo simples: registra a equipe observada por fundamento e resultado, sem escolher atleta, e os pontos e erros do adversário.
-export function SimpleCollector({ match, records, setNumber, save, busy, initialServer, onInitialServerChange }: Props) {
+type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void }
+
+// Modo simples: registra a equipe observada por fundamento e resultado, sem escolher atleta, e o saque, o ataque, os pontos e os erros do adversário. A quadra mostra o rodízio só para referência visual.
+export function SimpleCollector({ match, records, setNumber, save, rotate, busy, initialServer, onInitialServerChange }: Props) {
+  const [editing, setEditing] = useState<{ side: Side; team: TeamConfig } | null>(null)
   const [mySide, setMySide] = useState<Side>("A")
+  const [rivalSkill, setRivalSkill] = useState<Skill | null>(null)
+  const [rivalResult, setRivalResult] = useState<string | null>(null)
   const rival: Side = mySide === "A" ? "B" : "A"
   const name = (side: Side) => (side === "A" ? match.team_a_name : match.team_b_name)
   const score = matchScore(records, setNumber, match.score_adjustments)
@@ -30,19 +42,42 @@ export function SimpleCollector({ match, records, setNumber, save, busy, initial
     const last = setActions.at(-1)
     const defenseType = last?.skill === "bloqueio" ? "CO" : last?.skill === "ataque" && last.side !== side ? "AT" : "VL"
     const isDefense = skill === "defesa"
-    await save({ match_id: match.id, collector: "action", side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: isDefense && result === "auto" ? defenseType : result, origin: null, destination: null, detail: isDefense ? defenseType : null })
+    const row = { match_id: match.id, collector: "action" as const, side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: isDefense && result === "auto" ? defenseType : result, origin: null, destination: null, detail: isDefense ? defenseType : null }
+    const gained = serveGainedBy(records, [...records, row], setNumber, initialServer)
+    const ok = await save(row)
+    if (ok && gained) await rotate(gained, rotateTeamClockwise(gained === "A" ? match.team_a : match.team_b))
+  }
+
+  async function recordRival() {
+    if (rivalSkill) await record(rivalSkill, rival, rivalResult ?? "certo")
+    else if (rivalResult) await record("adversario", rival, rivalResult)
+    setRivalSkill(null)
+    setRivalResult(null)
   }
 
   return <div className="obs-action">
     <div className="obs-scoreboard" aria-label={`Set ${setNumber}`}><div className="obs-team-name blue">{match.team_a_name}</div><div className="obs-score" aria-label={`Pontos de ${match.team_a_name}`}>{score.A}</div><div className="obs-set">SET {setNumber}</div><div className="obs-score" aria-label={`Pontos de ${match.team_b_name}`}>{score.B}</div><div className="obs-team-name orange">{match.team_b_name}</div></div>
-    <p className="muted text-sm">Modo simples: escolha o fundamento e o resultado da equipe observada. Não é preciso selecionar atletas nem girar a quadra. Saque atual: {name(servingSide)}.</p>
+    <p className="muted text-sm">Modo simples: escolha o fundamento e o resultado da equipe observada. Não é preciso selecionar atletas. A quadra mostra o rodízio só como referência e gira sozinha quando o saque muda de equipe. Saque atual: {name(servingSide)}.</p>
+    <div className="obs-action-court">{(["A", "B"] as const).map(side => {
+      const t = side === "A" ? match.team_a : match.team_b
+      const formation = effectiveFormation(t, servingSide === side)
+      return <div key={side} className={`obs-court-half ${side === "B" ? "right" : ""}`} role="group" aria-label={`Formação de ${t.name}`}>
+        {positions[side].map(pos => { const p = t.players.find(x => x.id === formation[pos].playerId); return <div key={pos} className="obs-player" style={{ cursor: "default" }} aria-label={`${t.name}, ${pos}, ${p ? `${p.number} ${p.name}` : "posição vazia"}`}><span className="obs-position">{pos}</span><span className={`obs-number ${side === "B" ? "away" : ""} ${p?.role === "libero" ? "libero" : ""}`}>{p?.number ?? "—"}</span>{p?.role === "levantador" && <span className="obs-setter">LEV</span>}<span className="obs-role">{p?.role === "libero" ? "LÍBERO" : p?.role ?? "VAZIA"}</span></div> })}
+      </div>
+    })}</div>
+    <div className="obs-rotation">{(["A", "B"] as const).map(side => { const t = side === "A" ? match.team_a : match.team_b; return <div key={side} className="flex flex-wrap gap-2"><button type="button" className="button" disabled={busy} onClick={() => void rotate(side, rotateTeamClockwise(t))}>Girar {t.name}</button><button type="button" className="button" disabled={busy} onClick={() => setEditing({ side, team: t })}>Editar {t.name}</button></div> })}</div>
+    {editing && <TeamEditor team={editing.team} title={`Editar ${editing.team.name}`} accent={editing.side === "A" ? "sky" : "orange"} onChange={patch => setEditing(current => current ? { ...current, team: { ...current.team, ...patch } } : null)} onClose={() => { void rotate(editing.side, editing.team); setEditing(null) }} />}
     <div className="flex flex-wrap items-center gap-4">
       <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">Equipe observada<select className="field w-auto" value={mySide} onChange={e => setMySide(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select></label>
       {!setActions.some(r => r.skill === "saque" || r.result === "ponto" || r.result === "erro") && <label className="flex flex-wrap items-center gap-2 text-sm">Equipe que começa sacando<select className="field w-auto" value={initialServer} onChange={e => onInitialServerChange(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select></label>}
     </div>
     <div className="obs-action-rows">
       {choices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label}</strong></div><div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy} onClick={() => void record(row.skill, mySide, value)}>{label}</button>)}</div></div>)}
-      <div className="obs-action-row"><div className="obs-action-label"><span><Users size={27} aria-hidden="true" /></span><strong>Adversário ({name(rival)})</strong></div><div className="obs-action-results"><button type="button" className="obs-result" disabled={busy} onClick={() => void record("adversario", rival, "erro")}>Erro adversário</button><button type="button" className="obs-result" disabled={busy} onClick={() => void record("adversario", rival, "ponto")}>Ponto adversário</button></div></div>
+      <div className="obs-action-row"><div className="obs-action-label"><span><Users size={27} aria-hidden="true" /></span><strong>Adversário ({name(rival)})</strong></div><div className="obs-action-results">
+        {rivalSkills.map(([skill, label]) => <button type="button" key={skill} className={`obs-result${rivalSkill === skill ? " on" : ""}`} aria-pressed={rivalSkill === skill} disabled={busy} onClick={() => setRivalSkill(rivalSkill === skill ? null : skill)}>{label}</button>)}
+        {rivalResults.map(([result, label]) => <button type="button" key={result} className={`obs-result${rivalResult === result ? " on" : ""}`} aria-pressed={rivalResult === result} disabled={busy} onClick={() => setRivalResult(rivalResult === result ? null : result)}>{label}</button>)}
+        <button type="button" className="obs-result obs-confirm" disabled={busy || (!rivalSkill && !rivalResult)} onClick={() => void recordRival()}>OK</button>
+      </div></div>
     </div>
   </div>
 }
