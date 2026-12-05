@@ -30,6 +30,7 @@ import { clearStoredUser, getStoredUser } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/client"
 import { isAdminEmail } from "@/lib/subscription"
 import { useLanguage } from "@/lib/i18n/provider"
+import { LanguageSwitcher } from "./language-switcher"
 
 const MODULE_ICONS: Record<string, LucideIcon> = {
   "attack-position": Target,
@@ -95,6 +96,9 @@ export function HubSidebar() {
           <span className="font-semibold tracking-tight">
             Volley <span className="text-[var(--hub-accent)]">Tech</span>
           </span>
+        </div>
+        <div className="ml-auto">
+          <LanguageSwitcher />
         </div>
       </header>
 

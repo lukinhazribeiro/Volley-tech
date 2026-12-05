@@ -2,7 +2,8 @@
  * Volley Hub — catálogo dos módulos Volley Tech.
  *
  * O Hub apenas APONTA para os módulos existentes (não os altera). Usado tanto
- * pela barra lateral quanto pelos cards "Módulos Volley Tech" do dashboard.
+ * pela barra lateral quanto pelos cards da central do dashboard. A ordem aqui
+ * é a ordem exibida no Hub: três cards em cima e dois embaixo.
  */
 
 export interface VolleyModule {
@@ -14,7 +15,7 @@ export interface VolleyModule {
   subtitleKey?: string
   href: string
   image: string
-  /** Cor de destaque do módulo (usada no badge/índice). */
+  /** Cor de destaque do módulo. */
   accent: string
   features: string[]
 }
@@ -27,29 +28,9 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     description: "Dois coletores conectados para ações, origens e destinos da partida.",
     subtitleKey: "module.observe-volleyball.subtitle",
     href: "/observe-volleyball",
-    image: "/images/observe-volleyball-hub.jpg",
+    image: "/images/hub-card-observe.jpg",
     accent: "#fb923c",
     features: ["Dois coletores", "Mapeamento", "Histórico"],
-  },
-  {
-    key: "attack-position",
-    title: "Attack Position",
-    tag: "Inteligência tática",
-    description: "Mapeamento de posições e zonas de ataque na quadra com coletor por fases.",
-    href: "/attack-position",
-    image: "/images/hub-attack-position.jpg",
-    accent: "#f97316",
-    features: ["Quadra interativa", "Coletor por fases", "Exportar PDF"],
-  },
-  {
-    key: "summary-game",
-    title: "Summary Game",
-    tag: "Súmula digital",
-    description: "Resumo e estatísticas consolidadas de cada jogo em uma súmula profissional.",
-    href: "/summary-game",
-    image: "/images/hub-summary-game.jpg",
-    accent: "#34d399",
-    features: ["Súmula digital", "Estatísticas", "Relatório"],
   },
   {
     key: "scout-action",
@@ -58,9 +39,29 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     description: "Coleta simplificada com 3 botões (Ação, Ponto, Erro), rodízio 5x1 e levantamento automáticos.",
     subtitleKey: "module.scout-action.subtitle",
     href: "/scout-action",
-    image: "/images/hub-scout-action.jpg",
+    image: "/images/hub-card-scout.jpg",
     accent: "#fb923c",
     features: ["3 botões", "Rodízio 5x1", "Gera índice"],
+  },
+  {
+    key: "summary-game",
+    title: "Summary Game",
+    tag: "Súmula digital",
+    description: "Resumo e estatísticas consolidadas de cada jogo em uma súmula profissional.",
+    href: "/summary-game",
+    image: "/images/hub-card-summary.jpg",
+    accent: "#34d399",
+    features: ["Súmula digital", "Estatísticas", "Relatório"],
+  },
+  {
+    key: "attack-position",
+    title: "Attack Position",
+    tag: "Inteligência tática",
+    description: "Mapeamento de posições e zonas de ataque na quadra com coletor por fases.",
+    href: "/attack-position",
+    image: "/images/hub-card-attack.jpg",
+    accent: "#f97316",
+    features: ["Quadra interativa", "Coletor por fases", "Exportar PDF"],
   },
   {
     key: "gestao",
@@ -68,7 +69,7 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     tag: "Gestão e organização",
     description: "Gerencie atletas, turmas, presenças, financeiro e documentos do seu clube.",
     href: "/gestao",
-    image: "/images/hub-gestao-clube.svg",
+    image: "/images/hub-card-gestao.jpg",
     accent: "#fbbf24",
     features: ["Atletas", "Turmas", "Financeiro"],
   },
