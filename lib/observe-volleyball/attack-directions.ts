@@ -14,11 +14,11 @@ export const attackDirectionColors: Record<AttackDirection, string> = {
 export const unclassifiedDirectionColor = "#64748b"
 
 /**
- * Zonas de destino na numeração real da quadra adversária, vistas de trás de quem ataca
- * (rede no topo): a P4 enfrenta a zona 2 e a P2 enfrenta a zona 4.
+ * Zonas de destino exibidas na mesma orientação do mapa de origem (rede no topo):
+ * lado esquerdo = 4, 7 e 5; lado direito = 2, 9 e 1.
  * Ordem: linha da frente, linha do meio e fundo, da esquerda para a direita.
  */
-export const destinationZones = [2, 3, 4, 9, 8, 7, 1, 6, 5] as const
+export const destinationZones = [4, 3, 2, 7, 8, 9, 5, 6, 1] as const
 
 const leftSide: Partial<Record<number, AttackDirection>> = {
   5: "Diagonal longa", 7: "Diagonal média", 4: "Diagonal curta",
