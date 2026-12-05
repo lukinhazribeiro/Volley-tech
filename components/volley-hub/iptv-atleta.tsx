@@ -11,10 +11,27 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
 } from "recharts"
 import { AthleteGrid } from "./athlete-grid"
 import { GestaoLinkCard } from "./gestao-link-card"
-import { HubCard, EvolutionRow, IptvBadge, EmptyState } from "./ui"
+import {
+  BackButton,
+  EmptyState,
+  EvolutionRow,
+  FUND_COLORS,
+  HubCard,
+  IptvBadge,
+  PageHeader,
+  ProfileHero,
+  ScoreRing,
+  chartAxisTick,
+  chartTooltipStyle,
+} from "./ui"
 import { getAthlete, listEntriesForAthlete, deleteAthlete } from "@/lib/hub/data"
 import { listAssessments } from "@/lib/hub/physical"
 import { getGestaoAthlete } from "@/app/volley-hub/actions/gestao-link"
@@ -23,15 +40,7 @@ import { aggregateFundamentals, FUNDAMENTALS, FUNDAMENTAL_LABELS, successRate, t
 import { computeIPTV, generateEvaluation } from "@/lib/hub/intelligence"
 import { exportAthletePdf } from "@/lib/hub/export-pdf"
 import { Button } from "@/components/ui/button"
-import { FileDown, Sparkles, Trash2, ChevronLeft } from "lucide-react"
-
-const FUND_COLORS: Record<string, string> = {
-  ataque: "var(--chart-1)",
-  recepcao: "var(--chart-2)",
-  defesa: "var(--chart-3)",
-  bloqueio: "var(--chart-4)",
-  saque: "var(--chart-5)",
-}
+import { FileDown, Sparkles, Trash2, Radar as RadarIcon, LineChart as LineChartIcon, Gauge, ListChecks } from "lucide-react"
 
 export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
   const [athleteId, setAthleteId] = useState<string | undefined>(initialAthleteId)
@@ -52,8 +61,8 @@ export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) 
     setDeleteError("")
     try {
       await deleteAthlete(athleteId)
-      // Atualiza a lista do seletor de atletas e limpa a seleção atual.
       await mutate("hub-athletes-picker")
+      await mutate("hub-athletes-showcase")
       setConfirmingDelete(false)
       setAthleteId(undefined)
     } catch (e) {
@@ -71,13 +80,7 @@ export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) 
   const last = chapters[chapters.length - 1]
   const prev = chapters[chapters.length - 2]
 
-  // Último TGP registrado: mesmo valor exibido na planilha do scout (computeTGP)
-  // no capítulo mais recente que possua o dado. Não entra no cálculo do IPTV.
-  const lastTgpEntry = data
-    ? [...data.entries]
-        .reverse()
-        .find((e) => e.tgp != null)
-    : undefined
+  const lastTgpEntry = data ? [...data.entries].reverse().find((e) => e.tgp != null) : undefined
   const lastTgp = lastTgpEntry?.tgp ?? null
 
   const evaluation =
@@ -89,6 +92,12 @@ export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) 
           previous: prev?.fundamentals,
         })
       : ""
+
+  const radarData = FUNDAMENTALS.map((key) => ({
+    fundamento: FUNDAMENTAL_LABELS[key],
+    atual: last ? successRate(last.fundamentals[key]) : 0,
+    anterior: prev ? successRate(prev.fundamentals[key]) : null,
+  }))
 
   async function handlePDF() {
     if (!data?.athlete) return
@@ -103,28 +112,23 @@ export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) 
     }
   }
 
-  // Sem atleta selecionada: mostra a grade de todas as atletas registradas.
   if (!athleteId) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Atletas registradas</h2>
-          <p className="text-sm text-muted-foreground">
-            Clique numa atleta para ver o perfil, a evolução e a avaliação inteligente.
-          </p>
-        </div>
+      <div>
+        <PageHeader
+          eyebrow="Índice técnico"
+          title="IPTV Atleta"
+          description="Escolha uma atleta para ver o perfil técnico, a evolução dos fundamentos e a avaliação inteligente."
+        />
         <AthleteGrid onSelect={setAthleteId} />
       </div>
     )
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <Button variant="ghost" onClick={() => setAthleteId(undefined)} className="gap-2 self-start px-2">
-          <ChevronLeft className="size-4" />
-          Todas as atletas
-        </Button>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BackButton onClick={() => setAthleteId(undefined)} />
         {data?.athlete && chapters.length > 0 && (
           <Button onClick={handlePDF} disabled={exporting} className="gap-2">
             <FileDown className="size-4" />
@@ -133,103 +137,115 @@ export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) 
         )}
       </div>
 
-      {athleteId && isLoading && <p className="text-sm text-muted-foreground">Carregando perfil...</p>}
+      {isLoading && <div className="h-36 animate-pulse rounded-2xl border border-[var(--hub-border-strong)] bg-[var(--hub-surface)]" />}
 
-      {athleteId && !isLoading && data?.athlete && chapters.length === 0 && (
+      {!isLoading && data?.athlete && chapters.length === 0 && (
         <EmptyState title="Sem histórico" description="Esta atleta ainda não possui capítulos de histórico importados." />
       )}
 
-      {athleteId && !isLoading && data?.athlete && overall && chapters.length > 0 && (
+      {!isLoading && data?.athlete && overall && chapters.length > 0 && (
         <>
-          {/* Perfil */}
-          <HubCard>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-semibold text-foreground">{data.athlete.full_name}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {[data.athlete.position, data.athlete.category, data.athlete.team].filter(Boolean).join(" • ") ||
-                    "Sem dados de posição"}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <IptvBadge
-                  value={computeIPTV(overall, data.athlete.position)}
-                  trend={trend}
-                  label="IPTV geral"
-                />
-                {confirmingDelete ? (
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">Excluir?</span>
-                    <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting}>
-                      {deleting ? "Excluindo..." : "Sim, excluir"}
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => setConfirmingDelete(false)} disabled={deleting}>
-                      Cancelar
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setConfirmingDelete(true)}
-                    aria-label="Excluir atleta"
-                    title="Excluir atleta do histórico"
-                  >
-                    <Trash2 className="size-4 text-destructive" />
-                  </Button>
-                )}
-              </div>
-            </div>
-            {deleteError && (
-              <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
-                {deleteError}
-              </p>
-            )}
-          </HubCard>
-
-          {/* Vínculo Hub↔Gestão */}
-          <GestaoLinkCard athlete={data.athlete} />
-
-          {/* Último TGP — lido automaticamente do scout mais recente; não entra no IPTV */}
-          <HubCard
-            title="Último TGP"
-            description="TGP da atleta no scout mais recente (mesma fórmula da planilha). Atualizado automaticamente a cada novo scout. Não faz parte do cálculo do IPTV."
+          <ProfileHero
+            eyebrow="Perfil técnico"
+            name={data.athlete.full_name}
+            meta={[data.athlete.position, data.athlete.category, data.athlete.team].filter((v): v is string => Boolean(v))}
           >
-            {lastTgp != null ? (
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="text-3xl font-semibold tabular-nums text-foreground">{lastTgp}%</span>
-                {lastTgpEntry?.competition && (
-                  <span className="text-sm text-muted-foreground">
-                    {lastTgpEntry.competition}
-                    {lastTgpEntry.season ? ` • ${lastTgpEntry.season}` : ""}
-                  </span>
-                )}
+            <IptvBadge value={computeIPTV(overall, data.athlete.position)} trend={trend} label="IPTV geral" />
+            {confirmingDelete ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[var(--hub-muted)]">Excluir?</span>
+                <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting}>
+                  {deleting ? "Excluindo..." : "Sim, excluir"}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setConfirmingDelete(false)} disabled={deleting}>
+                  Cancelar
+                </Button>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                Ainda não há TGP registrado. Ele será preenchido automaticamente no próximo scout importado.
-              </p>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setConfirmingDelete(true)}
+                aria-label="Excluir atleta"
+                title="Excluir atleta do histórico"
+              >
+                <Trash2 className="size-4 text-destructive" />
+              </Button>
             )}
-          </HubCard>
+          </ProfileHero>
+          {deleteError && (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+              {deleteError}
+            </p>
+          )}
 
-          {/* Evolução — gráfico */}
-          <HubCard title="Evolução dos fundamentos" description="Percentual de aproveitamento por competição.">
+          <GestaoLinkCard athlete={data.athlete} />
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+            <HubCard
+              className="lg:col-span-3"
+              title="Perfil de fundamentos"
+              description={prev ? "Competição atual sobre a anterior." : "Aproveitamento por fundamento."}
+              icon={RadarIcon}
+            >
+              <div className="h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RadarChart data={radarData} outerRadius="75%">
+                    <PolarGrid stroke="var(--hub-border-strong)" />
+                    <PolarAngleAxis dataKey="fundamento" tick={{ fontSize: 12, fill: "var(--hub-text)", fontWeight: 600 }} />
+                    <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                    {prev && (
+                      <Radar
+                        name="Anterior"
+                        dataKey="anterior"
+                        stroke="#2494e8"
+                        fill="#2494e8"
+                        fillOpacity={0.12}
+                        strokeWidth={2}
+                        strokeDasharray="4 3"
+                      />
+                    )}
+                    <Radar name="Atual" dataKey="atual" stroke="#ff8a00" fill="#ff8a00" fillOpacity={0.3} strokeWidth={2.5} />
+                    <Tooltip contentStyle={chartTooltipStyle} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </div>
+            </HubCard>
+
+            <HubCard
+              className="lg:col-span-2"
+              title="Último TGP"
+              description="Pontos da atleta ÷ pontos da equipe no scout mais recente. Não entra no IPTV."
+              icon={Gauge}
+            >
+              {lastTgp != null ? (
+                <div className="flex flex-col items-center gap-3 py-2">
+                  <ScoreRing value={lastTgp} size={140} stroke={14} color="#ff8a00" label="TGP" />
+                  {lastTgpEntry?.competition && (
+                    <p className="text-center text-xs text-[var(--hub-muted)]">
+                      {lastTgpEntry.competition}
+                      {lastTgpEntry.season ? ` • ${lastTgpEntry.season}` : ""}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-[var(--hub-muted)]">
+                  Ainda não há TGP registrado. Ele será preenchido no próximo scout importado.
+                </p>
+              )}
+            </HubCard>
+          </div>
+
+          <HubCard title="Evolução dos fundamentos" description="Percentual de aproveitamento por competição." icon={LineChartIcon}>
             {series.length > 1 ? (
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={series} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
-                    <Tooltip
-                      contentStyle={{
-                        background: "var(--popover)",
-                        border: "1px solid var(--border)",
-                        borderRadius: 8,
-                        fontSize: 12,
-                        color: "var(--popover-foreground)",
-                      }}
-                    />
+                  <LineChart data={series} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hub-border)" vertical={false} />
+                    <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={chartTooltipStyle} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                     {FUNDAMENTALS.map((key) => (
                       <Line
@@ -238,23 +254,27 @@ export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) 
                         dataKey={key}
                         name={FUNDAMENTAL_LABELS[key]}
                         stroke={FUND_COLORS[key]}
-                        strokeWidth={2}
-                        dot={{ r: 3 }}
+                        strokeWidth={2.5}
+                        dot={{ r: 3.5, strokeWidth: 0, fill: FUND_COLORS[key] }}
+                        activeDot={{ r: 6 }}
                       />
                     ))}
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-[var(--hub-muted)]">
                 É necessário mais de uma competição para traçar a evolução ao longo do tempo.
               </p>
             )}
           </HubCard>
 
-          {/* Evolução — indicadores por fundamento */}
-          <HubCard title="Indicadores" description="Percentual atual e tendência entre a última e a penúltima competição.">
-            <div className="divide-y divide-border">
+          <HubCard
+            title="Indicadores"
+            description="Percentual atual e tendência entre a última e a penúltima competição."
+            icon={ListChecks}
+          >
+            <div className="divide-y divide-[var(--hub-border)]">
               {FUNDAMENTALS.map((key) => {
                 if (overall[key].total === 0) return null
                 const curPct = last ? successRate(last.fundamentals[key]) : successRate(overall[key])
@@ -266,6 +286,7 @@ export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) 
                     label={FUNDAMENTAL_LABELS[key]}
                     percent={curPct}
                     trend={t}
+                    color={FUND_COLORS[key]}
                     hint={prevPct !== null ? `anterior ${prevPct}%` : "sem histórico anterior"}
                   />
                 )
@@ -273,17 +294,12 @@ export function IptvAtleta({ initialAthleteId }: { initialAthleteId?: string }) 
             </div>
           </HubCard>
 
-          {/* Avaliação Inteligente */}
           <HubCard
-            title={
-              <span className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" />
-                Avaliação Inteligente
-              </span>
-            }
+            title="Avaliação Inteligente"
             description="Texto gerado automaticamente a partir dos dados do scout e da posição."
+            icon={Sparkles}
           >
-            <p className="text-pretty leading-relaxed text-foreground">{evaluation}</p>
+            <p className="text-pretty leading-relaxed text-[var(--hub-text)]">{evaluation}</p>
           </HubCard>
         </>
       )}

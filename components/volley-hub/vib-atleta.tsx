@@ -3,7 +3,17 @@
 import { useState } from "react"
 import useSWR, { useSWRConfig } from "swr"
 import { AthleteGrid } from "./athlete-grid"
-import { HubCard, EmptyState } from "./ui"
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import {
+  Avatar,
+  BackButton,
+  EmptyState,
+  HubCard,
+  PageHeader,
+  ScoreRing,
+  chartAxisTick,
+  chartTooltipStyle,
+} from "./ui"
 import { Button } from "@/components/ui/button"
 import { getAthlete, listEntriesForAthlete } from "@/lib/hub/data"
 import { listAssessments } from "@/lib/hub/physical"
@@ -12,7 +22,6 @@ import { getGestaoAthlete, getGestaoClube, updateGestaoAthleteIdentity } from "@
 import {
   ageFromBirthDate,
   band1Average,
-  classificationTone,
   classifyVib,
   currentSeason,
   POSITION_GROUP_LABEL,
@@ -24,7 +33,6 @@ import {
 import { compareVib, listVibHistory, saveVibHistory, syncVibSample, updateAthleteIdentity } from "@/lib/hub/vib-data"
 import {
   Cake,
-  ChevronLeft,
   Crown,
   Link2Off,
   Loader2,
@@ -36,6 +44,7 @@ import {
   Target,
   TrendingUp,
   Users,
+  Layers,
   VenusAndMars,
   X,
 } from "lucide-react"
@@ -53,17 +62,35 @@ function genderLabel(v: string | null): string | null {
   return GENDER_OPTIONS.find((g) => g.value === v.toLowerCase())?.label ?? v
 }
 
-/** Tom semântico por faixa estatística (1 = topo, 4 = base). */
-function bandTone(band: number): { text: string; bg: string; border: string; bar: string } {
+/** Tom semântico por faixa estatística (1 = topo, 4 = base), legível no tema escuro do Hub. */
+function bandTone(band: number): { color: string; text: string; bg: string; border: string; bar: string } {
   switch (band) {
     case 1:
-      return { text: "text-blue-700", bg: "bg-blue-500/10", border: "border-blue-400/40", bar: "bg-blue-500" }
+      return { color: "#2494e8", text: "text-sky-400", bg: "bg-sky-500/10", border: "border-sky-400/50", bar: "bg-sky-500" }
     case 2:
-      return { text: "text-cyan-700", bg: "bg-cyan-500/10", border: "border-cyan-400/40", bar: "bg-cyan-500" }
+      return { color: "#22d3ee", text: "text-cyan-300", bg: "bg-cyan-500/10", border: "border-cyan-400/50", bar: "bg-cyan-500" }
     case 3:
-      return { text: "text-amber-700", bg: "bg-amber-500/10", border: "border-amber-400/40", bar: "bg-amber-500" }
+      return { color: "#fbbf24", text: "text-amber-300", bg: "bg-amber-500/10", border: "border-amber-400/50", bar: "bg-amber-500" }
     default:
-      return { text: "text-red-700", bg: "bg-red-500/10", border: "border-red-400/40", bar: "bg-red-500" }
+      return { color: "#f87171", text: "text-red-300", bg: "bg-red-500/10", border: "border-red-400/50", bar: "bg-red-500" }
+  }
+}
+
+/** Cor da classificação do VIB no tema escuro. */
+function classificationColor(c: VibClassification): string {
+  switch (c) {
+    case "excelente":
+      return "#34d399"
+    case "muito_bom":
+      return "#2494e8"
+    case "bom":
+      return "#22d3ee"
+    case "neutro":
+      return "#fbbf24"
+    case "abaixo":
+      return "#f87171"
+    default:
+      return "#b4c4d1"
   }
 }
 
@@ -128,13 +155,12 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
 
   if (!athleteId) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-[var(--hub-text)]">Atletas registradas</h2>
-          <p className="text-sm text-[var(--hub-muted)]">
-            Clique numa atleta para ver o VIB — a referência estatística do IGD frente a atletas semelhantes.
-          </p>
-        </div>
+      <div>
+        <PageHeader
+          eyebrow="Volley Intelligence Band"
+          title="VIB Cooperativo"
+          description="Escolha uma atleta para ver o VIB — a referência estatística do IGD frente a atletas semelhantes."
+        />
         <AthleteGrid onSelect={setAthleteId} />
       </div>
     )
@@ -151,10 +177,9 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
 
   return (
     <div className="space-y-5">
-      <Button variant="ghost" onClick={() => setAthleteId(undefined)} className="gap-2 self-start px-2">
-        <ChevronLeft className="size-4" />
-        Todas as atletas
-      </Button>
+      <div>
+        <BackButton onClick={() => setAthleteId(undefined)} />
+      </div>
 
       {isLoading && <p className="text-sm text-[var(--hub-muted)]">Calculando VIB…</p>}
 
@@ -250,13 +275,6 @@ function IdentityStrip({
   const [busy, setBusy] = useState(false)
   const syncing = source === "sync" && linked
 
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("")
-
   async function setSource(next: "sync" | "manual") {
     if (next === source) {
       if (next === "manual") setEditing(true)
@@ -273,14 +291,12 @@ function IdentityStrip({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--hub-border)] bg-gradient-to-br from-[var(--hub-surface)] to-[var(--hub-bg-deep)] p-5">
+    <div className="overflow-hidden rounded-2xl border border-[var(--hub-border-strong)] bg-gradient-to-br from-[var(--hub-surface)] to-[var(--hub-bg-deep)] p-5">
       <div className="flex items-center gap-4">
-        <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--hub-accent)] text-lg font-bold text-black">
-          {initials || "?"}
-        </div>
+        <Avatar name={name} size="lg" />
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--hub-accent)]">Perfil da atleta</p>
-          <h3 className="truncate text-xl font-bold text-[var(--hub-text)]">{name}</h3>
+          <h3 className="truncate text-2xl font-black uppercase italic tracking-tight text-[var(--hub-text)]">{name}</h3>
           <p className="truncate text-sm text-[var(--hub-muted)]">
             {[identity.position, identity.club].filter(Boolean).join(" • ") || "Sem posição definida"}
           </p>
@@ -462,7 +478,7 @@ function IdentityEditor({
       </div>
 
       {error && (
-        <p className="mb-3 rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs text-red-600">{error}</p>
+        <p className="mb-3 rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">{error}</p>
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -535,48 +551,52 @@ function VibHero({
   sampleSize: number
   excellent: boolean
 }) {
-  const tone = classificationTone(classification)
+  const color = classificationColor(classification)
   const delta = band1Avg != null ? igd - band1Avg : null
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl border p-5 ${tone.border} ${tone.bg}`}>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--hub-muted)]">
+    <div
+      className="relative overflow-hidden rounded-2xl border p-5"
+      style={{ borderColor: `${color}66`, background: `linear-gradient(135deg, ${color}1f, transparent 70%)` }}
+    >
+      <div className="flex flex-wrap items-center gap-5">
+        <ScoreRing value={igd} size={132} stroke={13} color={color} label="IGD" />
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--hub-muted)]">
             VIB • Volley Intelligence Band
           </p>
-          <div className="mt-2 flex items-center gap-2">
-            {excellent && <Crown className="size-6 text-emerald-600" />}
-            <span className={`text-2xl font-black uppercase tracking-tight ${tone.text}`}>
+          <div className="mt-1.5 flex items-center gap-2">
+            {excellent && <Crown className="size-7" style={{ color }} />}
+            <span className="text-3xl font-black uppercase italic tracking-tight" style={{ color }}>
               {VIB_CLASSIFICATION_LABEL[classification]}
             </span>
           </div>
-          <p className="mt-1 text-xs text-[var(--hub-muted)]">
-            {groupLabel}
-            {age != null ? ` • ${age} anos (±1)` : ""} • amostra {sampleSize}
-          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {[groupLabel, age != null ? `${age} anos (±1)` : null, `amostra ${sampleSize}`]
+              .filter((v): v is string => Boolean(v))
+              .map((chip) => (
+                <span
+                  key={chip}
+                  className="rounded-md border border-[var(--hub-border-strong)] bg-[var(--hub-bg-deep)] px-2 py-0.5 text-xs font-semibold text-[var(--hub-muted)]"
+                >
+                  {chip}
+                </span>
+              ))}
+          </div>
         </div>
 
-        <div className="shrink-0 rounded-2xl border border-[var(--hub-border)] bg-[var(--hub-surface)] px-4 py-3 text-center">
-          <p className="text-[10px] uppercase tracking-wide text-[var(--hub-muted)]">IGD</p>
-          <p className="text-4xl font-black tabular-nums text-[var(--hub-accent)]">{igd}</p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--hub-border)] bg-[var(--hub-surface)]/70 px-4 py-3">
-        <div>
-          <p className="text-[10px] uppercase tracking-wide text-[var(--hub-muted)]">Média da Faixa 1</p>
-          <p className="text-lg font-bold tabular-nums text-[var(--hub-text)]">{band1Avg ?? "—"}</p>
-        </div>
-        {delta != null && (
-          <div className="text-right">
-            <p className="text-[10px] uppercase tracking-wide text-[var(--hub-muted)]">Diferença</p>
-            <p className={`text-lg font-bold tabular-nums ${delta >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-              {delta >= 0 ? "+" : ""}
-              {delta}
+        <div className="grid w-full grid-cols-2 gap-3 sm:w-auto">
+          <div className="rounded-xl border border-[var(--hub-border-strong)] bg-[var(--hub-bg-deep)] px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--hub-muted)]">Média Faixa 1</p>
+            <p className="text-2xl font-black tabular-nums text-[var(--hub-text)]">{band1Avg ?? "—"}</p>
+          </div>
+          <div className="rounded-xl border border-[var(--hub-border-strong)] bg-[var(--hub-bg-deep)] px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--hub-muted)]">Diferença</p>
+            <p className={`text-2xl font-black tabular-nums ${delta == null ? "" : delta >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+              {delta == null ? "—" : `${delta >= 0 ? "+" : ""}${delta}`}
             </p>
           </div>
-        )}
+        </div>
       </div>
     </div>
   )
@@ -589,23 +609,25 @@ function VibHero({
 function BandLadder({ compare, igd }: { compare: VibCompareResult; igd: number }) {
   const bands = [1, 2, 3, 4]
   const athleteBand = compare.isExcellent ? 1 : compare.band
+  const maxAvg = Math.max(igd, ...compare.bandAverages.map((v) => v ?? 0), 1)
 
   return (
     <HubCard
       title="Escada estatística"
+      icon={Layers}
       description="A população comparável é ordenada pelo IGD e dividida em 4 faixas iguais. A média de cada faixa é dinâmica."
     >
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {compare.isExcellent && (
           <div className="flex items-center justify-between rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <Crown className="size-5 text-emerald-600" />
+            <div className="flex items-center gap-2.5">
+              <Crown className="size-5 text-emerald-400" />
               <div>
-                <p className="text-sm font-bold text-emerald-700">Excelente</p>
-                <p className="text-[11px] text-emerald-700/80">Acima da média da Faixa 1</p>
+                <p className="text-sm font-black uppercase italic text-emerald-300">Excelente</p>
+                <p className="text-[11px] text-emerald-300/80">Acima da média da Faixa 1</p>
               </div>
             </div>
-            <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">VOCÊ • {igd}</span>
+            <span className="rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-black text-black">VOCÊ • {igd}</span>
           </div>
         )}
 
@@ -613,30 +635,36 @@ function BandLadder({ compare, igd }: { compare: VibCompareResult; igd: number }
           const tone = bandTone(b)
           const avg = compare.bandAverages[b - 1]
           const isAthlete = athleteBand === b && !compare.isExcellent
+          const width = avg != null ? Math.max(4, Math.round((avg / maxAvg) * 100)) : 0
           return (
             <div
               key={b}
-              className={`flex items-center justify-between rounded-xl border px-4 py-3 transition-colors ${
+              className={`rounded-xl border px-4 py-3 transition-colors ${
                 isAthlete ? `${tone.border} ${tone.bg}` : "border-[var(--hub-border)] bg-[var(--hub-bg-deep)]"
               }`}
             >
-              <div className="flex items-center gap-3">
-                <span className={`flex size-8 items-center justify-center rounded-lg text-sm font-black text-white ${tone.bar}`}>
-                  {b}
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-[var(--hub-text)]">Faixa {b}</p>
-                  <p className={`text-[11px] font-medium ${tone.text}`}>{BAND_TIER_LABEL[b]}</p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className={`flex size-9 items-center justify-center rounded-lg text-base font-black text-black ${tone.bar}`}>
+                    {b}
+                  </span>
+                  <div>
+                    <p className="text-sm font-extrabold uppercase italic text-[var(--hub-text)]">Faixa {b}</p>
+                    <p className={`text-[11px] font-semibold ${tone.text}`}>{BAND_TIER_LABEL[b]}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  {isAthlete && (
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-black text-black ${tone.bar}`}>VOCÊ • {igd}</span>
+                  )}
+                  <div className="text-right">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--hub-muted)]">Média</p>
+                    <p className="text-lg font-black tabular-nums text-[var(--hub-text)]">{avg ?? "—"}</p>
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--hub-muted)]">Média</p>
-                  <p className="text-sm font-bold tabular-nums text-[var(--hub-text)]">{avg ?? "—"}</p>
-                </div>
-                {isAthlete && (
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold text-white ${tone.bar}`}>VOCÊ • {igd}</span>
-                )}
+              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--hub-surface)]">
+                <div className="h-full rounded-full" style={{ width: `${width}%`, background: tone.color }} />
               </div>
             </div>
           )
@@ -659,23 +687,54 @@ function HistoryTimeline({
     athleteIgd: number
   }[]
 }) {
+  const chartData = [...history]
+    .sort((a, b) => a.season.localeCompare(b.season))
+    .map((h) => ({ season: h.season, igd: h.athleteIgd }))
+
   return (
-    <HubCard title="Evolução do VIB" description="Classificação registrada por temporada.">
+    <HubCard title="Evolução do VIB" description="Classificação registrada por temporada." icon={TrendingUp}>
+      {chartData.length > 1 && (
+        <div className="mb-4 h-48 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
+              <defs>
+                <linearGradient id="vib-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#ff8a00" stopOpacity={0.45} />
+                  <stop offset="100%" stopColor="#ff8a00" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--hub-border)" vertical={false} />
+              <XAxis dataKey="season" tick={chartAxisTick} axisLine={false} tickLine={false} />
+              <YAxis domain={[0, 100]} tick={chartAxisTick} axisLine={false} tickLine={false} />
+              <Tooltip contentStyle={chartTooltipStyle} />
+              <Area
+                type="monotone"
+                dataKey="igd"
+                name="IGD"
+                stroke="#ff8a00"
+                strokeWidth={3}
+                fill="url(#vib-grad)"
+                dot={{ r: 4, fill: "#ff8a00", strokeWidth: 0 }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
       <div className="space-y-2">
         {history.map((h) => {
-          const tone = classificationTone(h.classification)
+          const color = classificationColor(h.classification)
           return (
             <div
               key={h.season}
-              className="flex items-center justify-between rounded-lg border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] px-4 py-2.5"
+              className="flex items-center justify-between rounded-xl border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] px-4 py-2.5"
             >
-              <div className="flex items-center gap-2">
-                <TrendingUp className="size-4 text-[var(--hub-muted)]" />
-                <span className="text-sm font-medium text-[var(--hub-text)]">{h.season}</span>
-              </div>
+              <span className="text-sm font-extrabold uppercase italic text-[var(--hub-text)]">{h.season}</span>
               <div className="flex items-center gap-3">
-                <span className="text-xs text-[var(--hub-muted)]">IGD {h.athleteIgd}</span>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone.text} ${tone.bg}`}>
+                <span className="text-xs font-semibold text-[var(--hub-muted)]">IGD {h.athleteIgd}</span>
+                <span
+                  className="rounded-full px-2.5 py-0.5 text-xs font-black uppercase"
+                  style={{ color, background: `${color}22` }}
+                >
                   {VIB_CLASSIFICATION_LABEL[h.classification]}
                 </span>
               </div>
