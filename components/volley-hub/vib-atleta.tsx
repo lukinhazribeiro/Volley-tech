@@ -3,8 +3,11 @@
 import { useState } from "react"
 import useSWR, { useSWRConfig } from "swr"
 import { AthleteGrid } from "./athlete-grid"
-import { HubCard, EmptyState } from "./ui"
+import { VibDashboard } from "./vib-dashboard"
+import { Avatar, BackButton, EmptyState, HubCard, PageHeader } from "./ui"
 import { Button } from "@/components/ui/button"
+import { percentuais } from "@/lib/hub/intelligence"
+import { aggregateFundamentals } from "@/lib/hub/stats"
 import { getAthlete, listEntriesForAthlete } from "@/lib/hub/data"
 import { listAssessments } from "@/lib/hub/physical"
 import { computeIGD } from "@/lib/hub/igd"
@@ -12,7 +15,6 @@ import { getGestaoAthlete, getGestaoClube, updateGestaoAthleteIdentity } from "@
 import {
   ageFromBirthDate,
   band1Average,
-  classificationTone,
   classifyVib,
   currentSeason,
   POSITION_GROUP_LABEL,
@@ -24,7 +26,6 @@ import {
 import { compareVib, listVibHistory, saveVibHistory, syncVibSample, updateAthleteIdentity } from "@/lib/hub/vib-data"
 import {
   Cake,
-  ChevronLeft,
   Crown,
   Link2Off,
   Loader2,
@@ -36,6 +37,7 @@ import {
   Target,
   TrendingUp,
   Users,
+  Layers,
   VenusAndMars,
   X,
 } from "lucide-react"
@@ -53,17 +55,35 @@ function genderLabel(v: string | null): string | null {
   return GENDER_OPTIONS.find((g) => g.value === v.toLowerCase())?.label ?? v
 }
 
-/** Tom semântico por faixa estatística (1 = topo, 4 = base). */
-function bandTone(band: number): { text: string; bg: string; border: string; bar: string } {
+/** Tom semântico por faixa estatística (1 = topo, 4 = base), legível no tema escuro do Hub. */
+function bandTone(band: number): { color: string; text: string; bg: string; border: string; bar: string } {
   switch (band) {
     case 1:
-      return { text: "text-blue-700", bg: "bg-blue-500/10", border: "border-blue-400/40", bar: "bg-blue-500" }
+      return { color: "#2494e8", text: "text-sky-400", bg: "bg-sky-500/10", border: "border-sky-400/50", bar: "bg-sky-500" }
     case 2:
-      return { text: "text-cyan-700", bg: "bg-cyan-500/10", border: "border-cyan-400/40", bar: "bg-cyan-500" }
+      return { color: "#22d3ee", text: "text-cyan-300", bg: "bg-cyan-500/10", border: "border-cyan-400/50", bar: "bg-cyan-500" }
     case 3:
-      return { text: "text-amber-700", bg: "bg-amber-500/10", border: "border-amber-400/40", bar: "bg-amber-500" }
+      return { color: "#fbbf24", text: "text-amber-300", bg: "bg-amber-500/10", border: "border-amber-400/50", bar: "bg-amber-500" }
     default:
-      return { text: "text-red-700", bg: "bg-red-500/10", border: "border-red-400/40", bar: "bg-red-500" }
+      return { color: "#f87171", text: "text-red-300", bg: "bg-red-500/10", border: "border-red-400/50", bar: "bg-red-500" }
+  }
+}
+
+/** Cor da classificação do VIB no tema escuro. */
+function classificationColor(c: VibClassification): string {
+  switch (c) {
+    case "excelente":
+      return "#34d399"
+    case "muito_bom":
+      return "#2494e8"
+    case "bom":
+      return "#22d3ee"
+    case "neutro":
+      return "#fbbf24"
+    case "abaixo":
+      return "#f87171"
+    default:
+      return "#b4c4d1"
   }
 }
 
@@ -123,18 +143,19 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
     const compare = await compareVib({ position: identity.position, birthDate: identity.birthDate, igd })
     const history = await listVibHistory(athleteId!)
 
-    return { athlete, linked, source, syncing, identity, igd, compare, history }
+    const fundamentals = percentuais(aggregateFundamentals(entries.map((e) => e.stats)))
+
+    return { athlete, linked, source, syncing, identity, igd, compare, history, fundamentals }
   })
 
   if (!athleteId) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-[var(--hub-text)]">Atletas registradas</h2>
-          <p className="text-sm text-[var(--hub-muted)]">
-            Clique numa atleta para ver o VIB — a referência estatística do IGD frente a atletas semelhantes.
-          </p>
-        </div>
+      <div>
+        <PageHeader
+          eyebrow="Volley Intelligence Band"
+          title="VIB Cooperativo"
+          description="Escolha uma atleta para ver o VIB — a referência estatística do IGD frente a atletas semelhantes."
+        />
         <AthleteGrid onSelect={setAthleteId} />
       </div>
     )
@@ -151,10 +172,9 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
 
   return (
     <div className="space-y-5">
-      <Button variant="ghost" onClick={() => setAthleteId(undefined)} className="gap-2 self-start px-2">
-        <ChevronLeft className="size-4" />
-        Todas as atletas
-      </Button>
+      <div>
+        <BackButton onClick={() => setAthleteId(undefined)} />
+      </div>
 
       {isLoading && <p className="text-sm text-[var(--hub-muted)]">Calculando VIB…</p>}
 
@@ -182,17 +202,17 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
             <MissingIdentityNotice missingBirth={!identity.birthDate} missingPosition={group === "outro"} />
           ) : compare && compare.sampleSize > 0 ? (
             <>
-              <VibHero
-                classification={classification}
+              <VibDashboard
+                athleteId={athleteId}
+                name={athlete.full_name}
+                team={athlete.team ?? null}
+                identity={identity}
                 igd={igd}
-                band1Avg={band1Average(compare)}
-                groupLabel={groupLabel}
-                age={age}
-                sampleSize={compare.sampleSize}
-                excellent={compare.isExcellent}
+                classification={classification}
+                compare={compare}
+                history={data.history}
+                fundamentals={data.fundamentals}
               />
-
-              <BandLadder compare={compare} igd={igd} />
 
               <div className="flex justify-end">
                 <SaveHistoryButton
@@ -215,8 +235,6 @@ export function VibAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
               />
             </HubCard>
           )}
-
-          {data.history.length > 0 && <HistoryTimeline history={data.history} />}
         </>
       )}
     </div>
@@ -250,13 +268,6 @@ function IdentityStrip({
   const [busy, setBusy] = useState(false)
   const syncing = source === "sync" && linked
 
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("")
-
   async function setSource(next: "sync" | "manual") {
     if (next === source) {
       if (next === "manual") setEditing(true)
@@ -273,14 +284,12 @@ function IdentityStrip({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--hub-border)] bg-gradient-to-br from-[var(--hub-surface)] to-[var(--hub-bg-deep)] p-5">
+    <div className="overflow-hidden rounded-2xl border border-[var(--hub-border-strong)] bg-gradient-to-br from-[var(--hub-surface)] to-[var(--hub-bg-deep)] p-5">
       <div className="flex items-center gap-4">
-        <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--hub-accent)] text-lg font-bold text-black">
-          {initials || "?"}
-        </div>
+        <Avatar name={name} size="lg" />
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--hub-accent)]">Perfil da atleta</p>
-          <h3 className="truncate text-xl font-bold text-[var(--hub-text)]">{name}</h3>
+          <h3 className="truncate text-2xl font-black uppercase italic tracking-tight text-[var(--hub-text)]">{name}</h3>
           <p className="truncate text-sm text-[var(--hub-muted)]">
             {[identity.position, identity.club].filter(Boolean).join(" • ") || "Sem posição definida"}
           </p>
@@ -462,7 +471,7 @@ function IdentityEditor({
       </div>
 
       {error && (
-        <p className="mb-3 rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs text-red-600">{error}</p>
+        <p className="mb-3 rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-xs text-red-400">{error}</p>
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -511,179 +520,6 @@ function IdentityEditor({
         </Button>
       </div>
     </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Hero — a classificação em destaque (carro-chefe)                    */
-/* ------------------------------------------------------------------ */
-
-function VibHero({
-  classification,
-  igd,
-  band1Avg,
-  groupLabel,
-  age,
-  sampleSize,
-  excellent,
-}: {
-  classification: VibClassification
-  igd: number
-  band1Avg: number | null
-  groupLabel: string
-  age: number | null
-  sampleSize: number
-  excellent: boolean
-}) {
-  const tone = classificationTone(classification)
-  const delta = band1Avg != null ? igd - band1Avg : null
-
-  return (
-    <div className={`relative overflow-hidden rounded-2xl border p-5 ${tone.border} ${tone.bg}`}>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-widest text-[var(--hub-muted)]">
-            VIB • Volley Intelligence Band
-          </p>
-          <div className="mt-2 flex items-center gap-2">
-            {excellent && <Crown className="size-6 text-emerald-600" />}
-            <span className={`text-2xl font-black uppercase tracking-tight ${tone.text}`}>
-              {VIB_CLASSIFICATION_LABEL[classification]}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-[var(--hub-muted)]">
-            {groupLabel}
-            {age != null ? ` • ${age} anos (±1)` : ""} • amostra {sampleSize}
-          </p>
-        </div>
-
-        <div className="shrink-0 rounded-2xl border border-[var(--hub-border)] bg-[var(--hub-surface)] px-4 py-3 text-center">
-          <p className="text-[10px] uppercase tracking-wide text-[var(--hub-muted)]">IGD</p>
-          <p className="text-4xl font-black tabular-nums text-[var(--hub-accent)]">{igd}</p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--hub-border)] bg-[var(--hub-surface)]/70 px-4 py-3">
-        <div>
-          <p className="text-[10px] uppercase tracking-wide text-[var(--hub-muted)]">Média da Faixa 1</p>
-          <p className="text-lg font-bold tabular-nums text-[var(--hub-text)]">{band1Avg ?? "—"}</p>
-        </div>
-        {delta != null && (
-          <div className="text-right">
-            <p className="text-[10px] uppercase tracking-wide text-[var(--hub-muted)]">Diferença</p>
-            <p className={`text-lg font-bold tabular-nums ${delta >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-              {delta >= 0 ? "+" : ""}
-              {delta}
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Escada das 4 faixas — Faixa 1 (topo) → Faixa 4 (base)               */
-/* ------------------------------------------------------------------ */
-
-function BandLadder({ compare, igd }: { compare: VibCompareResult; igd: number }) {
-  const bands = [1, 2, 3, 4]
-  const athleteBand = compare.isExcellent ? 1 : compare.band
-
-  return (
-    <HubCard
-      title="Escada estatística"
-      description="A população comparável é ordenada pelo IGD e dividida em 4 faixas iguais. A média de cada faixa é dinâmica."
-    >
-      <div className="space-y-2">
-        {compare.isExcellent && (
-          <div className="flex items-center justify-between rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <Crown className="size-5 text-emerald-600" />
-              <div>
-                <p className="text-sm font-bold text-emerald-700">Excelente</p>
-                <p className="text-[11px] text-emerald-700/80">Acima da média da Faixa 1</p>
-              </div>
-            </div>
-            <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">VOCÊ • {igd}</span>
-          </div>
-        )}
-
-        {bands.map((b) => {
-          const tone = bandTone(b)
-          const avg = compare.bandAverages[b - 1]
-          const isAthlete = athleteBand === b && !compare.isExcellent
-          return (
-            <div
-              key={b}
-              className={`flex items-center justify-between rounded-xl border px-4 py-3 transition-colors ${
-                isAthlete ? `${tone.border} ${tone.bg}` : "border-[var(--hub-border)] bg-[var(--hub-bg-deep)]"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className={`flex size-8 items-center justify-center rounded-lg text-sm font-black text-white ${tone.bar}`}>
-                  {b}
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-[var(--hub-text)]">Faixa {b}</p>
-                  <p className={`text-[11px] font-medium ${tone.text}`}>{BAND_TIER_LABEL[b]}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--hub-muted)]">Média</p>
-                  <p className="text-sm font-bold tabular-nums text-[var(--hub-text)]">{avg ?? "—"}</p>
-                </div>
-                {isAthlete && (
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold text-white ${tone.bar}`}>VOCÊ • {igd}</span>
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </HubCard>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Histórico do VIB por temporada                                      */
-/* ------------------------------------------------------------------ */
-
-function HistoryTimeline({
-  history,
-}: {
-  history: {
-    season: string
-    classification: VibClassification
-    athleteIgd: number
-  }[]
-}) {
-  return (
-    <HubCard title="Evolução do VIB" description="Classificação registrada por temporada.">
-      <div className="space-y-2">
-        {history.map((h) => {
-          const tone = classificationTone(h.classification)
-          return (
-            <div
-              key={h.season}
-              className="flex items-center justify-between rounded-lg border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] px-4 py-2.5"
-            >
-              <div className="flex items-center gap-2">
-                <TrendingUp className="size-4 text-[var(--hub-muted)]" />
-                <span className="text-sm font-medium text-[var(--hub-text)]">{h.season}</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-[var(--hub-muted)]">IGD {h.athleteIgd}</span>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone.text} ${tone.bg}`}>
-                  {VIB_CLASSIFICATION_LABEL[h.classification]}
-                </span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </HubCard>
   )
 }
 

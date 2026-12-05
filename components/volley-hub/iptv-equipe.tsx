@@ -6,18 +6,50 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
 } from "recharts"
-import { HubCard, EvolutionRow, IptvBadge, EmptyState } from "./ui"
+import {
+  BackButton,
+  EmptyState,
+  EvolutionRow,
+  FUND_COLORS,
+  HubCard,
+  IptvBadge,
+  KpiTile,
+  PageHeader,
+  ProfileHero,
+  Avatar,
+  ScoreRing,
+  chartAxisTick,
+  chartTooltipStyle,
+} from "./ui"
 import { listTeams, listEntriesForTeam, listAthletes, deleteAthlete } from "@/lib/hub/data"
 import { buildChapters, overallTrend } from "@/lib/hub/aggregate"
 import { aggregateFundamentals, FUNDAMENTALS, FUNDAMENTAL_LABELS, successRate, trendFrom } from "@/lib/hub/stats"
 import { computeIPTV, generateEvaluation } from "@/lib/hub/intelligence"
 import { Button } from "@/components/ui/button"
-import { FileDown, Sparkles, Filter, Trash2, ChevronLeft, Users, Search } from "lucide-react"
+import {
+  BarChart3,
+  FileDown,
+  Layers,
+  ListChecks,
+  Radar as RadarIcon,
+  Search,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Users,
+  ChevronRight,
+} from "lucide-react"
 
 export function IptvEquipe() {
   const [team, setTeam] = useState<string>("")
@@ -39,7 +71,6 @@ export function IptvEquipe() {
     (e) => (season === "all" || e.season === season) && (competition === "all" || e.competition === competition),
   )
 
-  // Ranking por jogador: agrega os capítulos de cada atleta e calcula o IPTV.
   const nameById = new Map((athletes ?? []).map((a) => [a.id, a]))
   const byAthlete = new Map<string, typeof filtered>()
   for (const e of filtered) {
@@ -73,6 +104,7 @@ export function IptvEquipe() {
         mutate(["hub-team-entries", team]),
         mutate("hub-teams"),
         mutate("hub-athletes-picker"),
+        mutate("hub-athletes-showcase"),
       ])
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : "Não foi possível excluir a atleta.")
@@ -91,6 +123,7 @@ export function IptvEquipe() {
 
   const barData = overall
     ? FUNDAMENTALS.filter((k) => overall[k].total > 0).map((k) => ({
+        key: k,
         name: FUNDAMENTAL_LABELS[k],
         pct: successRate(overall[k]),
       }))
@@ -108,32 +141,27 @@ export function IptvEquipe() {
         })
       : ""
 
-  function handlePrint() {
-    window.print()
-  }
-
-  // Sem equipe selecionada: grade de equipes (mesmo modelo em cartões).
   if (!team) {
     const teamList = teams ?? []
     const q = teamQuery.trim().toLowerCase()
     const visibleTeams = q ? teamList.filter((t) => t.team.toLowerCase().includes(q)) : teamList
     return (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-[var(--hub-text)]">Equipes registradas</h2>
-          <p className="text-sm text-[var(--hub-muted)]">
-            Clique numa equipe para ver o índice técnico, a evolução dos fundamentos e a avaliação inteligente.
-          </p>
-        </div>
+      <div>
+        <PageHeader
+          eyebrow="Índice técnico"
+          title="IPTV Equipe"
+          description="Escolha uma equipe para ver o índice técnico, a evolução dos fundamentos e o ranking das atletas."
+        />
 
         {teamList.length > 6 && (
-          <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--hub-muted)]" />
+          <div className="mb-4 flex max-w-sm items-center gap-2 rounded-xl border border-[var(--hub-border-strong)] bg-[var(--hub-surface)] px-3 py-2.5">
+            <Search className="size-4 shrink-0 text-[var(--hub-muted)]" />
             <input
               value={teamQuery}
               onChange={(e) => setTeamQuery(e.target.value)}
-              placeholder="Buscar equipe..."
-              className="h-10 w-full rounded-lg border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] pl-9 pr-3 text-sm text-[var(--hub-text)]"
+              placeholder="Buscar equipe…"
+              aria-label="Buscar equipe"
+              className="w-full bg-transparent text-sm text-[var(--hub-text)] outline-none placeholder:text-[var(--hub-muted)]"
             />
           </div>
         )}
@@ -148,7 +176,7 @@ export function IptvEquipe() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visibleTeams.map((t) => (
               <button
                 key={t.team}
@@ -158,17 +186,25 @@ export function IptvEquipe() {
                   setSeason("all")
                   setCompetition("all")
                 }}
-                className="flex items-center gap-3 rounded-xl border border-[var(--hub-border)] bg-[var(--hub-surface)] p-4 text-left transition-colors hover:border-[var(--hub-accent)] hover:bg-[var(--hub-bg-deep)]"
+                className="group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--hub-border-strong)] bg-gradient-to-br from-[var(--hub-surface)] to-[var(--hub-bg-deep)] p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--hub-accent)]/70 hover:shadow-lg hover:shadow-black/30"
               >
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--hub-bg-deep)]">
-                  <Users className="size-5 text-[var(--hub-accent)]" />
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--hub-accent-soft)]">
+                  <Users className="size-6 text-[var(--hub-accent)]" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block truncate font-medium text-[var(--hub-text)]">{t.team}</span>
-                  <span className="block text-xs text-[var(--hub-muted)]">
-                    {t.athletes} atleta(s) · {t.entries} capítulo(s)
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-extrabold uppercase italic tracking-tight text-[var(--hub-text)]">
+                    {t.team}
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap gap-1.5">
+                    <span className="rounded-md bg-[var(--hub-bg-deep)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--hub-muted)]">
+                      {t.athletes} atleta(s)
+                    </span>
+                    <span className="rounded-md bg-[var(--hub-bg-deep)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--hub-muted)]">
+                      {t.entries} capítulo(s)
+                    </span>
                   </span>
                 </span>
+                <ChevronRight className="size-4 shrink-0 text-[var(--hub-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--hub-accent)]" />
               </button>
             ))}
           </div>
@@ -177,30 +213,28 @@ export function IptvEquipe() {
     )
   }
 
+  const selectCls =
+    "h-10 w-full rounded-lg border border-[var(--hub-border-strong)] bg-[var(--hub-bg-deep)] px-3 text-sm font-semibold text-[var(--hub-text)] outline-none focus:border-[var(--hub-accent)]"
+
   return (
-    <div className="space-y-6">
-      {/* Cabeçalho da equipe selecionada + filtros */}
-      <HubCard>
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <Button variant="ghost" onClick={() => setTeam("")} className="gap-2 px-2">
-            <ChevronLeft className="size-4" />
-            Todas as equipes
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BackButton onClick={() => setTeam("")}>Todas as equipes</BackButton>
+        {chapters.length > 0 && (
+          <Button onClick={() => window.print()} variant="outline" className="gap-2 bg-transparent">
+            <FileDown className="size-4" />
+            Gerar PDF
           </Button>
-          {chapters.length > 0 && (
-            <Button onClick={handlePrint} variant="outline" className="gap-2 bg-transparent">
-              <FileDown className="size-4" />
-              Gerar PDF
-            </Button>
-          )}
-        </div>
+        )}
+      </div>
+
+      <HubCard>
         <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-36">
-            <label className="mb-1.5 block text-sm font-medium text-[var(--hub-muted)]">Temporada</label>
-            <select
-              value={season}
-              onChange={(e) => setSeason(e.target.value)}
-              className="h-10 w-full rounded-lg border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] px-3 text-sm text-[var(--hub-text)]"
-            >
+          <div className="min-w-36 flex-1 sm:max-w-52">
+            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--hub-muted)]" htmlFor="team-season">
+              Temporada
+            </label>
+            <select id="team-season" value={season} onChange={(e) => setSeason(e.target.value)} className={selectCls}>
               <option value="all">Todas</option>
               {seasons.map((s) => (
                 <option key={s} value={s}>
@@ -209,13 +243,11 @@ export function IptvEquipe() {
               ))}
             </select>
           </div>
-          <div className="min-w-40">
-            <label className="mb-1.5 block text-sm font-medium text-[var(--hub-muted)]">Competição</label>
-            <select
-              value={competition}
-              onChange={(e) => setCompetition(e.target.value)}
-              className="h-10 w-full rounded-lg border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] px-3 text-sm text-[var(--hub-text)]"
-            >
+          <div className="min-w-40 flex-1 sm:max-w-64">
+            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--hub-muted)]" htmlFor="team-comp">
+              Competição
+            </label>
+            <select id="team-comp" value={competition} onChange={(e) => setCompetition(e.target.value)} className={selectCls}>
               <option value="all">Todas</option>
               {competitions.map((c) => (
                 <option key={c} value={c}>
@@ -227,7 +259,7 @@ export function IptvEquipe() {
         </div>
       </HubCard>
 
-      {isLoading && <p className="text-sm text-[var(--hub-muted)]">Carregando dados da equipe...</p>}
+      {isLoading && <div className="h-36 animate-pulse rounded-2xl border border-[var(--hub-border-strong)] bg-[var(--hub-surface)]" />}
 
       {!isLoading && filtered.length === 0 && (
         <EmptyState title="Sem dados" description="Não há histórico para os filtros selecionados." />
@@ -235,41 +267,63 @@ export function IptvEquipe() {
 
       {!isLoading && overall && filtered.length > 0 && (
         <>
-          <HubCard>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-semibold text-[var(--hub-text)]">{team}</h2>
-                <p className="flex items-center gap-1.5 text-sm text-[var(--hub-muted)]">
-                  <Filter className="size-3.5" />
-                  {athleteCount} atletas · {filtered.length} capítulos
-                </p>
+          <ProfileHero
+            eyebrow="Perfil da equipe"
+            name={team}
+            avatar={
+              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--hub-accent)] to-[oklch(0.58_0.19_35)]">
+                <Users className="size-8 text-black" />
+              </span>
+            }
+          >
+            <IptvBadge value={computeIPTV(overall)} trend={trend} label="IPTV equipe" />
+          </ProfileHero>
+
+          <div className="grid grid-cols-3 gap-3">
+            <KpiTile icon={Users} label="Atletas" value={athleteCount} />
+            <KpiTile icon={Layers} label="Capítulos" value={filtered.length} />
+            <KpiTile icon={Trophy} label="Competições" value={chapters.length} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <HubCard title="Aproveitamento por fundamento" description="Média da equipe." icon={BarChart3}>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={barData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hub-border)" vertical={false} />
+                    <XAxis dataKey="name" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: "var(--hub-bg-deep)" }} />
+                    <Bar dataKey="pct" name="Aproveitamento (%)" radius={[8, 8, 0, 0]} maxBarSize={56}>
+                      {barData.map((d) => (
+                        <Cell key={d.key} fill={FUND_COLORS[d.key]} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-              <IptvBadge value={computeIPTV(overall)} trend={trend} label="IPTV equipe" />
-            </div>
-          </HubCard>
+            </HubCard>
 
-          <HubCard title="Evolução dos fundamentos" description="Aproveitamento médio da equipe por fundamento.">
-            <div className="h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={barData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hub-border)" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "var(--hub-muted)" }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--hub-muted)" }} />
-                  <Tooltip
-                    contentStyle={{
-                      background: "var(--hub-surface)",
-                      border: "1px solid var(--hub-border)",
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                  />
-                  <Bar dataKey="pct" name="Aproveitamento" fill="var(--hub-accent)" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </HubCard>
+            <HubCard title="Perfil da equipe" description="Visão geral dos 5 fundamentos." icon={RadarIcon}>
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RadarChart data={barData} outerRadius="72%">
+                    <PolarGrid stroke="var(--hub-border-strong)" />
+                    <PolarAngleAxis dataKey="name" tick={{ fontSize: 12, fill: "var(--hub-text)", fontWeight: 600 }} />
+                    <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                    <Radar name="Aproveitamento (%)" dataKey="pct" stroke="#ff8a00" fill="#ff8a00" fillOpacity={0.3} strokeWidth={2.5} />
+                    <Tooltip contentStyle={chartTooltipStyle} />
+                  </RadarChart>
+                </ResponsiveContainer>
+              </div>
+            </HubCard>
+          </div>
 
-          <HubCard title="Indicadores" description="Percentual e tendência entre a última e a penúltima competição.">
+          <HubCard
+            title="Indicadores"
+            description="Percentual e tendência entre a última e a penúltima competição."
+            icon={ListChecks}
+          >
             <div className="divide-y divide-[var(--hub-border)]">
               {FUNDAMENTALS.map((key) => {
                 if (overall[key].total === 0) return null
@@ -282,6 +336,7 @@ export function IptvEquipe() {
                     label={FUNDAMENTAL_LABELS[key]}
                     percent={curPct}
                     trend={t}
+                    color={FUND_COLORS[key]}
                     hint={prevPct !== null ? `anterior ${prevPct}%` : "sem histórico anterior"}
                   />
                 )
@@ -290,8 +345,9 @@ export function IptvEquipe() {
           </HubCard>
 
           <HubCard
-            title="Atletas da equipe"
-            description="IPTV individual de cada jogador. Use a lixeira para remover uma atleta do histórico."
+            title="Ranking de atletas"
+            description="IPTV individual de cada jogadora. Use a lixeira para remover uma atleta do histórico."
+            icon={Trophy}
           >
             {deleteError && (
               <p className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
@@ -301,17 +357,33 @@ export function IptvEquipe() {
             {players.length === 0 ? (
               <p className="text-sm text-[var(--hub-muted)]">Sem atletas para os filtros selecionados.</p>
             ) : (
-              <ul className="divide-y divide-[var(--hub-border)]">
+              <ul className="space-y-2">
                 {players.map((p, idx) => (
-                  <li key={p.id} className="flex items-center gap-3 py-3">
-                    <span className="w-6 text-sm font-semibold text-[var(--hub-muted)]">{idx + 1}º</span>
+                  <li
+                    key={p.id}
+                    className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${
+                      idx === 0
+                        ? "border-[var(--hub-accent)]/50 bg-[var(--hub-accent-soft)]"
+                        : "border-[var(--hub-border)] bg-[var(--hub-bg-deep)]"
+                    }`}
+                  >
+                    <span
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-black ${
+                        idx === 0 ? "bg-[var(--hub-accent)] text-black" : "bg-[var(--hub-surface)] text-[var(--hub-muted)]"
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <Avatar name={p.name} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-[var(--hub-text)]">{p.name}</p>
-                      <p className="text-xs text-[var(--hub-muted)]">
-                        {[p.position, `${p.chapters} capítulo(s)`].filter(Boolean).join(" · ")}
+                      <p className="truncate text-sm font-extrabold uppercase italic tracking-tight text-[var(--hub-text)]">
+                        {p.name}
+                      </p>
+                      <p className="truncate text-xs text-[var(--hub-muted)]">
+                        {[p.position, `${p.chapters} capítulo(s)`].filter(Boolean).join(" • ")}
                       </p>
                     </div>
-                    <IptvBadge value={p.iptv} label="IPTV" />
+                    <ScoreRing value={p.iptv} size={50} stroke={6} />
                     {confirmingId === p.id ? (
                       <span className="flex items-center gap-2">
                         <Button
@@ -322,12 +394,7 @@ export function IptvEquipe() {
                         >
                           {deletingId === p.id ? "Excluindo..." : "Excluir"}
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setConfirmingId(null)}
-                          disabled={deletingId === p.id}
-                        >
+                        <Button variant="outline" size="sm" onClick={() => setConfirmingId(null)} disabled={deletingId === p.id}>
                           Cancelar
                         </Button>
                       </span>
@@ -349,13 +416,9 @@ export function IptvEquipe() {
           </HubCard>
 
           <HubCard
-            title={
-              <span className="flex items-center gap-2">
-                <Sparkles className="size-4 text-[var(--hub-accent)]" />
-                Avaliação Inteligente
-              </span>
-            }
+            title="Avaliação Inteligente"
             description="Texto gerado automaticamente a partir dos dados de scout da equipe."
+            icon={Sparkles}
           >
             <p className="text-pretty leading-relaxed text-[var(--hub-text)]">{evaluation}</p>
           </HubCard>

@@ -102,7 +102,7 @@ export default async function AtletasPage({
                         )}
                       </td>
                       <td className="px-5 py-3">
-                        <AtletaRowActions id={a.id} ativo={a.ativo} />
+                        <AtletaRowActions id={a.id} ativo={a.ativo} nome={a.nome} />
                       </td>
                     </tr>
                   )

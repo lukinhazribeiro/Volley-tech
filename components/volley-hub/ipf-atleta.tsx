@@ -4,15 +4,30 @@ import { useState } from "react"
 import useSWR from "swr"
 import {
   ResponsiveContainer,
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
 } from "recharts"
 import { AthleteGrid } from "./athlete-grid"
-import { HubCard, IptvBadge, EmptyState } from "./ui"
+import {
+  BackButton,
+  EmptyState,
+  HubCard,
+  IptvBadge,
+  PageHeader,
+  ProfileHero,
+  ScoreRing,
+  chartAxisTick,
+  chartTooltipStyle,
+} from "./ui"
 import { getAthlete } from "@/lib/hub/data"
 import {
   listAssessments,
@@ -28,7 +43,7 @@ import {
   type NewAssessment,
 } from "@/lib/hub/physical"
 import { Button } from "@/components/ui/button"
-import { Trash2, Plus, Dumbbell, ChevronLeft } from "lucide-react"
+import { Trash2, Plus, Dumbbell, Radar as RadarIcon, LineChart as LineChartIcon, ClipboardList } from "lucide-react"
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10)
@@ -89,13 +104,12 @@ export function IpfAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
   // Sem atleta selecionada: grade de todas as atletas registradas.
   if (!athleteId) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-lg font-semibold text-[var(--hub-text)]">Atletas registradas</h2>
-          <p className="text-sm text-[var(--hub-muted)]">
-            Clique numa atleta para ver o histórico físico (IPF) e cadastrar avaliações.
-          </p>
-        </div>
+      <div>
+        <PageHeader
+          eyebrow="Índice físico"
+          title="IPF Físico"
+          description="Escolha uma atleta para ver o histórico físico (IPF) e cadastrar avaliações."
+        />
         <AthleteGrid onSelect={setAthleteId} />
       </div>
     )
@@ -104,10 +118,7 @@ export function IpfAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
-        <Button variant="ghost" onClick={() => setAthleteId(undefined)} className="gap-2 px-2">
-          <ChevronLeft className="size-4" />
-          Todas as atletas
-        </Button>
+        <BackButton onClick={() => setAthleteId(undefined)} />
         {data?.athlete && (
           <Button onClick={() => setShowForm((v) => !v)} className="gap-2">
             <Plus className="size-4" />
@@ -120,47 +131,69 @@ export function IpfAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
 
       {!isLoading && data?.athlete && (
         <>
-          {/* Perfil + índice físico geral */}
-          <HubCard>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-semibold text-[var(--hub-text)]">{data.athlete.full_name}</h2>
-                <p className="text-sm text-[var(--hub-muted)]">
-                  {[data.athlete.position, data.athlete.category, data.athlete.team].filter(Boolean).join(" • ") ||
-                    "Sem dados de posição"}
-                </p>
-              </div>
-              {avg != null && <IptvBadge value={avg} label="IPF geral" />}
-            </div>
-          </HubCard>
+          <ProfileHero
+            eyebrow="Perfil físico"
+            name={data.athlete.full_name}
+            meta={[data.athlete.position, data.athlete.category, data.athlete.team].filter((v): v is string => Boolean(v))}
+          >
+            {avg != null && <IptvBadge value={avg} label="IPF geral" />}
+          </ProfileHero>
 
-          {/* Pilares da avaliação mais recente */}
           {assessments.length > 0 &&
             (() => {
               const latest = assessments[assessments.length - 1]
+              const previous = assessments[assessments.length - 2]
               const scores = pillarScores(latest)
+              const prevScores = previous ? pillarScores(previous) : null
+              const radarData = PILLARS.map((p) => ({
+                pilar: p.label,
+                atual: scores[p.key] ?? 0,
+                anterior: prevScores ? (prevScores[p.key] ?? 0) : null,
+              }))
               return (
-                <HubCard
-                  title="Pilares físicos"
-                  description={`Avaliação mais recente • ${new Date(latest.assessment_date).toLocaleDateString("pt-BR")}`}
-                >
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                    {PILLARS.map((pillar) => {
-                      const score = scores[pillar.key]
-                      return (
-                        <div
-                          key={pillar.key}
-                          className="rounded-xl border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] px-4 py-3 text-center"
-                        >
-                          <p className="text-xs font-medium text-[var(--hub-muted)]">{pillar.label}</p>
-                          <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--hub-text)]">
-                            {score != null ? score : "—"}
-                          </p>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+                  <HubCard
+                    className="lg:col-span-3"
+                    title="Pilares físicos"
+                    description={`Avaliação mais recente • ${new Date(latest.assessment_date).toLocaleDateString("pt-BR")}`}
+                    icon={RadarIcon}
+                  >
+                    <div className="h-72 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RadarChart data={radarData} outerRadius="72%">
+                          <PolarGrid stroke="var(--hub-border-strong)" />
+                          <PolarAngleAxis dataKey="pilar" tick={{ fontSize: 12, fill: "var(--hub-text)", fontWeight: 600 }} />
+                          <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                          {prevScores && (
+                            <Radar
+                              name="Anterior"
+                              dataKey="anterior"
+                              stroke="#2494e8"
+                              fill="#2494e8"
+                              fillOpacity={0.12}
+                              strokeWidth={2}
+                              strokeDasharray="4 3"
+                            />
+                          )}
+                          <Radar name="Atual" dataKey="atual" stroke="#ff8a00" fill="#ff8a00" fillOpacity={0.3} strokeWidth={2.5} />
+                          <Tooltip contentStyle={chartTooltipStyle} />
+                        </RadarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </HubCard>
+                  <HubCard className="lg:col-span-2" title="Pontuação por pilar" description="Escala de 0 a 100.">
+                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-3">
+                      {PILLARS.map((pillar) => (
+                        <div key={pillar.key} className="flex flex-col items-center gap-1.5 text-center">
+                          <ScoreRing value={scores[pillar.key]} size={64} stroke={7} />
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-[var(--hub-muted)]">
+                            {pillar.label}
+                          </span>
                         </div>
-                      )
-                    })}
-                  </div>
-                </HubCard>
+                      ))}
+                    </div>
+                  </HubCard>
+                </div>
               )
             })()}
 
@@ -247,33 +280,32 @@ export function IpfAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
             />
           )}
 
-          {/* Linha do tempo / evolução física */}
           {series.length > 1 && (
-            <HubCard title="Evolução física" description="Índice de Performance Física (IPF) ao longo do tempo.">
+            <HubCard title="Evolução física" description="Índice de Performance Física (IPF) ao longo do tempo." icon={LineChartIcon}>
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={series} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hub-border)" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--hub-muted)" }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--hub-muted)" }} />
-                    <Tooltip
-                      contentStyle={{
-                        background: "var(--hub-surface)",
-                        border: "1px solid var(--hub-border)",
-                        borderRadius: 8,
-                        fontSize: 12,
-                        color: "var(--hub-text)",
-                      }}
-                    />
-                    <Line
+                  <AreaChart data={series} margin={{ top: 12, right: 12, left: -18, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="ipf-grad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#2494e8" stopOpacity={0.45} />
+                        <stop offset="100%" stopColor="#2494e8" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hub-border)" vertical={false} />
+                    <XAxis dataKey="date" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis domain={[0, 100]} tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={chartTooltipStyle} />
+                    <Area
                       type="monotone"
                       dataKey="ipf"
                       name="IPF"
-                      stroke="var(--hub-accent)"
-                      strokeWidth={2}
-                      dot={{ r: 3 }}
+                      stroke="#2494e8"
+                      strokeWidth={3}
+                      fill="url(#ipf-grad)"
+                      dot={{ r: 4, fill: "#2494e8", strokeWidth: 0 }}
+                      activeDot={{ r: 6 }}
                     />
-                  </LineChart>
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
             </HubCard>
@@ -281,14 +313,14 @@ export function IpfAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
 
           {/* Histórico de avaliações */}
           {assessments.length > 0 && (
-            <HubCard title="Histórico de avaliações" description="Todas as avaliações físicas registradas.">
+            <HubCard title="Histórico de avaliações" description="Todas as avaliações físicas registradas." icon={ClipboardList}>
               <div className="space-y-3">
                 {[...assessments].reverse().map((a) => {
                   const ipf = computeIPF(a)
                   return (
                     <div
                       key={a.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--hub-border)] bg-[var(--hub-bg-deep)] px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--hub-border-strong)] bg-[var(--hub-bg-deep)] px-4 py-3"
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-[var(--hub-text)]">
@@ -302,7 +334,7 @@ export function IpfAtleta({ initialAthleteId }: { initialAthleteId?: string }) {
                       </div>
                       <div className="flex items-center gap-3">
                         {ipf != null && (
-                          <span className="rounded-lg bg-[var(--hub-surface)] px-3 py-1 text-sm font-semibold tabular-nums text-[var(--hub-accent)]">
+                          <span className="rounded-lg bg-[var(--hub-accent-soft)] px-3 py-1 text-sm font-black tabular-nums text-[var(--hub-accent)]">
                             IPF {ipf}
                           </span>
                         )}
