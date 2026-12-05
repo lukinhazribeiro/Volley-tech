@@ -15,9 +15,11 @@ const choices: Array<{ skill: Skill; label: string; icon: typeof Volleyball; res
   { skill: "defesa", label: "Defesa", icon: Shield, results: [["auto", "Registrar"], ["erro", "Erro"]] },
 ]
 
+const rivalChoices = choices.filter(row => row.skill === "saque" || row.skill === "ataque")
+
 type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void }
 
-// Modo simples: registra a equipe observada por fundamento e resultado, sem escolher atleta, e os pontos e erros do adversário.
+// Modo simples: registra a equipe observada por fundamento e resultado, sem escolher atleta, e o saque, o ataque, os pontos e os erros do adversário.
 export function SimpleCollector({ match, records, setNumber, save, busy, initialServer, onInitialServerChange }: Props) {
   const [mySide, setMySide] = useState<Side>("A")
   const rival: Side = mySide === "A" ? "B" : "A"
@@ -43,6 +45,7 @@ export function SimpleCollector({ match, records, setNumber, save, busy, initial
     <div className="obs-action-rows">
       {choices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label}</strong></div><div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy} onClick={() => void record(row.skill, mySide, value)}>{label}</button>)}</div></div>)}
       <div className="obs-action-row"><div className="obs-action-label"><span><Users size={27} aria-hidden="true" /></span><strong>Adversário ({name(rival)})</strong></div><div className="obs-action-results"><button type="button" className="obs-result" disabled={busy} onClick={() => void record("adversario", rival, "erro")}>Erro adversário</button><button type="button" className="obs-result" disabled={busy} onClick={() => void record("adversario", rival, "ponto")}>Ponto adversário</button></div></div>
+      {rivalChoices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label} adversário</strong></div><div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy} onClick={() => void record(row.skill, rival, value)}>{label}</button>)}</div></div>)}
     </div>
   </div>
 }
