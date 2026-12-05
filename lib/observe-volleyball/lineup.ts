@@ -22,6 +22,18 @@ export function serveGainedBy(previous: ServeRecord[], next: ServeRecord[], setN
   return before === after ? null : after
 }
 
+// Equipe que levanta a seguir: quem passou, defendeu ou bloqueou levanta; depois de saque ou ataque levanta o lado oposto.
+// Sem jogada em andamento (início do set ou rally encerrado), levanta quem recebe o saque.
+export function inferSetterSide(records: ServeRecord[], setNumber: number, servingSide: Side): Side {
+  const opposite = (side: Side): Side => (side === "A" ? "B" : "A")
+  const last = records.filter(record => record.collector === "action" && record.set_number === setNumber).at(-1)
+  const rallyEnded = !last || last.result === "ponto" || last.result === "erro"
+  if (rallyEnded) return opposite(servingSide)
+  if (last.skill === "saque" || last.skill === "ataque") return opposite(last.side)
+  if (last.skill === "passe" || last.skill === "defesa" || last.skill === "bloqueio" || last.skill === "levantamento") return last.side
+  return opposite(servingSide)
+}
+
 export function onCourtSetter(team: TeamConfig) {
   const position = (Object.keys(team.formation) as Posicao[]).find(pos => team.players.some(player => player.id === team.formation[pos] && player.role === "levantador"))
   return { position, player: position ? team.players.find(player => player.id === team.formation[position]) : undefined }
