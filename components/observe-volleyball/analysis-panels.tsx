@@ -1,7 +1,8 @@
 "use client"
 
 import { Activity, BarChart3, CheckCircle2, MapPin, Target, Volleyball } from "lucide-react"
-import type { ObserveRecord, Skill } from "@/lib/observe-volleyball/data"
+import type { ObserveRecord, Side, Skill } from "@/lib/observe-volleyball/data"
+import { pointEvents } from "@/lib/observe-volleyball/report"
 import { AttackDirectionCourt } from "./attack-direction-court"
 
 import { destinationZones } from "@/lib/observe-volleyball/attack-directions"
@@ -32,9 +33,31 @@ export function Totals({ rows, title = "Ações" }: { rows: ObserveRecord[]; tit
   return <div className="obs-analysis-totals">{[[title, rows.length], ["Pontos", count(rows, "ponto")], ["Certos", count(rows, "certo")], ["Erros", count(rows, "erro")], ["Pontos / ações", percent(count(rows, "ponto"), rows.length)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
 }
 
-export function Summary({ actions }: { actions: ObserveRecord[] }) {
-  const skills: Skill[] = ["passe", "saque", "ataque", "bloqueio", "defesa", "levantamento", "adversario"]
-  return <><div className="obs-analysis-heading"><span>Observe Volleyball</span><h2>ANÁLISE DO JOGO</h2></div><div className="obs-summary-grid">{skills.map(skill => { const rows = actions.filter(r => r.skill === skill); return <Panel key={skill} title={names[skill]} icon={skill === "ataque" ? Target : Volleyball}><Ring rows={rows} title="sem erro" /></Panel> })}<Panel title="Evolução por set" icon={Activity}><p className="obs-caption">Ações sem erro / ações registradas</p><div className="obs-evolution">{[1, 2, 3, 4, 5].map(n => { const rows = actions.filter(r => r.set_number === n); const good = rows.filter(r => r.result !== "erro").length; return <div key={n}><span>Set {n}</span><div><i style={{ width: rows.length ? `${good / rows.length * 100}%` : "0%" }} /></div><b>{percent(good, rows.length)}</b></div> })}</div></Panel></div><Totals rows={actions} /></>
+function OpponentPanel({ records, side, setNumber }: { records: ObserveRecord[]; side: Side; setNumber: string }) {
+  const set = setNumber === "all" ? undefined : Number(setNumber)
+  const events = pointEvents(records).filter(e => set === undefined || e.set === set)
+  const rival: Side = side === "A" ? "B" : "A"
+  const rows: Array<[string, number]> = [
+    ["Pontos que o adversário fez", events.filter(e => e.winner === rival && e.kind === "ponto").length],
+    ["Pontos por erros meus", events.filter(e => e.winner === rival && e.kind === "erro").length],
+    ["Erros do adversário", events.filter(e => e.winner === side && e.kind === "erro").length],
+  ]
+  const total = rows.reduce((sum, [, n]) => sum + n, 0)
+  const colors = ["var(--obs-accent)", "var(--obs-blue)", "#b4c4d1"]
+  let start = 0
+  const stops = rows.map(([, n], index) => { const from = start; start += total ? n / total * 100 : 0; return `${colors[index]} ${from}% ${start}%` }).join(", ")
+  return <Panel title="Adversário" icon={Volleyball}>
+    {total === 0 ? <p className="obs-empty">Nenhum ponto registrado neste filtro.</p> : <div className="obs-ring-wrap">
+      <div className="obs-ring" role="img" aria-label={rows.map(([label, n]) => `${label}: ${n}`).join(", ")} style={{ background: `conic-gradient(${stops})` }}><div><strong>{total}</strong><span>pontos</span></div></div>
+      <div className="obs-breakdown">{rows.map(([label, n], index) => <div key={label}><span className={`obs-key key-${index}`} aria-hidden="true" /><span>{label}</span><strong>{n} <small>({percent(n, total)})</small></strong></div>)}</div>
+    </div>}
+    <p className="obs-caption">Pontos do adversário: {rows[0][1] + rows[1][1]} · Erros dele que viraram ponto para nós: {rows[2][1]}</p>
+  </Panel>
+}
+
+export function Summary({ actions, records, side, setNumber }: { actions: ObserveRecord[]; records: ObserveRecord[]; side: Side; setNumber: string }) {
+  const skills: Skill[] = ["passe", "saque", "ataque", "bloqueio", "defesa", "levantamento"]
+  return <><div className="obs-analysis-heading"><span>Observe Volleyball</span><h2>ANÁLISE DO JOGO</h2></div><div className="obs-summary-grid">{skills.map(skill => { const rows = actions.filter(r => r.skill === skill); return <Panel key={skill} title={names[skill]} icon={skill === "ataque" ? Target : Volleyball}><Ring rows={rows} title="sem erro" /></Panel> })}<OpponentPanel records={records} side={side} setNumber={setNumber} /><Panel title="Evolução por set" icon={Activity}><p className="obs-caption">Ações sem erro / ações registradas</p><div className="obs-evolution">{[1, 2, 3, 4, 5].map(n => { const rows = actions.filter(r => r.set_number === n); const good = rows.filter(r => r.result !== "erro").length; return <div key={n}><span>Set {n}</span><div><i style={{ width: rows.length ? `${good / rows.length * 100}%` : "0%" }} /></div><b>{percent(good, rows.length)}</b></div> })}</div></Panel></div><Totals rows={actions} /></>
 }
 
 function Court({ rows, type }: { rows: ObserveRecord[]; type: "origin" | "destination" }) {
