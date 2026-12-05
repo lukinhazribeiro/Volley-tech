@@ -5,8 +5,9 @@ export type AttackDefenseLink = {
   attack: ObserveRecord
   trajectory: ObserveRecord | null
   defense: ObserveRecord | null
-  // Origem (posição do defensor) e destino (zona para onde a bola foi) da defesa, registrados no Coletor 2.
-  defenseTrajectory: ObserveRecord | null
+  // A defesa herda a trajetória do ataque: de onde a bola veio (origem do ataque) e a zona onde foi defendida (destino do ataque).
+  ballFrom: string | null
+  defenseZone: number | null
   // O resultado do ataque nunca depende da defesa: ataque "certo" segue "certo" com defesa certa ou errada.
   defenseOutcome: "certa" | "errada" | null
 }
@@ -24,7 +25,8 @@ export function attackDefenseLinks(raw: ObserveRecord[], side: Side, setNumber: 
     if (attack.skill !== "ataque" || attack.side !== side || attack.result !== "certo") return
     const next = actions[index + 1]
     const defense = next && next.skill === "defesa" && next.side !== side ? next : null
-    links.push({ attack, trajectory: trajectories.get(attack.id) ?? null, defense, defenseTrajectory: defense ? trajectories.get(defense.id) ?? null : null, defenseOutcome: defense ? (defense.result === "erro" ? "errada" : "certa") : null })
+    const trajectory = trajectories.get(attack.id) ?? null
+    links.push({ attack, trajectory, defense, ballFrom: defense ? trajectory?.origin ?? null : null, defenseZone: defense ? trajectory?.destination ?? null : null, defenseOutcome: defense ? (defense.result === "erro" ? "errada" : "certa") : null })
   })
   return links
 }
