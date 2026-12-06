@@ -1,11 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useTransition } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { competenciaLabel } from "@/lib/gestao/format"
-import { ChevronDown, ChevronUp, Users2 } from "lucide-react"
+import { ChevronDown, ChevronUp, Loader2, RotateCcw, Trash2, Users2 } from "lucide-react"
+import {
+  apagarPresencasAtletaMes,
+  apagarPresencasTurmaMes,
+  reiniciarFrequenciaMes,
+  reiniciarFrequenciaTotal,
+} from "@/app/gestao/actions/frequencia"
 
-type AtletaFreq = { atletaNome: string; total: number; presentes: number; percentual: number }
+type AtletaFreq = { atletaId: number; atletaNome: string; total: number; presentes: number; percentual: number }
 type TurmaFreq = {
   turmaId: number
   turmaNome: string
@@ -35,6 +41,24 @@ export function FrequenciaMensal({
   const router = useRouter()
   const searchParams = useSearchParams()
   const [aberta, setAberta] = useState<number | null>(null)
+  const [pending, startTransition] = useTransition()
+  const [aviso, setAviso] = useState<string | null>(null)
+
+  function executar(mensagem: string, acao: () => Promise<{ ok: boolean; apagadas?: number; error?: string }>) {
+    if (!window.confirm(mensagem)) return
+    setAviso(null)
+    startTransition(async () => {
+      const res = await acao()
+      if (res.ok) {
+        setAviso(`${res.apagadas ?? 0} registro(s) apagado(s).`)
+        router.refresh()
+      } else {
+        setAviso(res.error ?? "Não foi possível apagar os registros.")
+      }
+    })
+  }
+
+  const mesLabel = competenciaLabel(competencia)
 
   function mudarMes(comp: string) {
     const params = new URLSearchParams(searchParams.toString())
@@ -54,6 +78,35 @@ export function FrequenciaMensal({
           <h2 className="text-lg font-bold">Relatório Mensal por Turma</h2>
           <p className="text-sm text-muted-foreground">Presenças e faltas de cada turma no mês selecionado</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={pending || !comDados}
+          onClick={() =>
+            executar(
+              `Reiniciar a frequência de ${mesLabel}? Todos os registros de presença do mês serão apagados e isso não pode ser desfeito.`,
+              () => reiniciarFrequenciaMes(competencia),
+            )
+          }
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary/60 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-destructive hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+          Reiniciar mês
+        </button>
+        <button
+          type="button"
+          disabled={pending || competencias.length === 0}
+          onClick={() =>
+            executar(
+              "Apagar TODA a frequência de todos os meses e turmas? Esta ação não pode ser desfeita.",
+              () => reiniciarFrequenciaTotal(),
+            )
+          }
+          className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Trash2 className="h-4 w-4" />
+          Apagar tudo
+        </button>
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Mês:</span>
           <select
@@ -68,7 +121,14 @@ export function FrequenciaMensal({
             ))}
           </select>
         </label>
+        </div>
       </div>
+
+      {aviso && (
+        <p role="status" className="mb-3 rounded-lg bg-secondary px-3 py-2 text-sm text-muted-foreground">
+          {aviso}
+        </p>
+      )}
 
       {!comDados ? (
         <div className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
@@ -118,11 +178,14 @@ export function FrequenciaMensal({
                             <th className="py-1.5 font-semibold">Atleta</th>
                             <th className="py-1.5 font-semibold">Presenças</th>
                             <th className="py-1.5 font-semibold">Frequência</th>
+                            <th className="py-1.5 text-right font-semibold">
+                              <span className="sr-only">Ações</span>
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
                           {t.atletas.map((a) => (
-                            <tr key={a.atletaNome}>
+                            <tr key={a.atletaId}>
                               <td className="py-1.5 font-medium">{a.atletaNome}</td>
                               <td className="py-1.5 text-muted-foreground">
                                 {a.presentes}/{a.total}
@@ -130,11 +193,43 @@ export function FrequenciaMensal({
                               <td className="py-1.5 font-semibold" style={{ color: cor(a.percentual) }}>
                                 {a.percentual}%
                               </td>
+                              <td className="py-1.5 text-right">
+                                <button
+                                  type="button"
+                                  disabled={pending}
+                                  aria-label={`Apagar presenças de ${a.atletaNome} em ${mesLabel}`}
+                                  onClick={() =>
+                                    executar(
+                                      `Apagar as presenças de ${a.atletaNome} na turma ${t.turmaNome} em ${mesLabel}?`,
+                                      () => apagarPresencasAtletaMes(a.atletaId, t.turmaId, competencia),
+                                    )
+                                  }
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     )}
+                    <div className="mt-3 flex justify-end border-t border-border pt-3">
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          executar(
+                            `Apagar todas as presenças da turma ${t.turmaNome} em ${mesLabel}? Isso não pode ser desfeito.`,
+                            () => apagarPresencasTurmaMes(t.turmaId, competencia),
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Reiniciar turma neste mês
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

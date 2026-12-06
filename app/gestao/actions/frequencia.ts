@@ -4,6 +4,77 @@ import { db } from "@/lib/gestao/db"
 import { atletas, categorias, presencas, turmas } from "@/lib/gestao/db/schema"
 import { getGestaoUserId } from "@/lib/gestao/auth"
 import { and, eq, sql } from "drizzle-orm"
+import { revalidatePath } from "next/cache"
+
+function revalidarFrequencia() {
+  revalidatePath("/gestao/frequencia")
+  revalidatePath("/gestao/check-in")
+  revalidatePath("/gestao/relatorios")
+  revalidatePath("/gestao")
+}
+
+const COMPETENCIA_VALIDA = /^\d{4}-(0[1-9]|1[0-2])$/
+
+/** Apaga todas as presenças de uma turma em um mês (AAAA-MM). */
+export async function apagarPresencasTurmaMes(turmaId: number, competencia: string) {
+  const userId = await getGestaoUserId()
+  if (!Number.isInteger(turmaId) || !COMPETENCIA_VALIDA.test(competencia)) {
+    return { ok: false as const, error: "Dados inválidos." }
+  }
+  const apagadas = await db
+    .delete(presencas)
+    .where(
+      and(
+        eq(presencas.userId, userId),
+        eq(presencas.turmaId, turmaId),
+        sql`to_char(${presencas.data}, 'YYYY-MM') = ${competencia}`,
+      ),
+    )
+    .returning({ id: presencas.id })
+  revalidarFrequencia()
+  return { ok: true as const, apagadas: apagadas.length }
+}
+
+/** Apaga as presenças de um atleta dentro de uma turma em um mês (AAAA-MM). */
+export async function apagarPresencasAtletaMes(atletaId: number, turmaId: number, competencia: string) {
+  const userId = await getGestaoUserId()
+  if (!Number.isInteger(atletaId) || !Number.isInteger(turmaId) || !COMPETENCIA_VALIDA.test(competencia)) {
+    return { ok: false as const, error: "Dados inválidos." }
+  }
+  const apagadas = await db
+    .delete(presencas)
+    .where(
+      and(
+        eq(presencas.userId, userId),
+        eq(presencas.atletaId, atletaId),
+        eq(presencas.turmaId, turmaId),
+        sql`to_char(${presencas.data}, 'YYYY-MM') = ${competencia}`,
+      ),
+    )
+    .returning({ id: presencas.id })
+  revalidarFrequencia()
+  return { ok: true as const, apagadas: apagadas.length }
+}
+
+/** Reinicia (apaga) toda a frequência de um mês, de todas as turmas. */
+export async function reiniciarFrequenciaMes(competencia: string) {
+  const userId = await getGestaoUserId()
+  if (!COMPETENCIA_VALIDA.test(competencia)) return { ok: false as const, error: "Mês inválido." }
+  const apagadas = await db
+    .delete(presencas)
+    .where(and(eq(presencas.userId, userId), sql`to_char(${presencas.data}, 'YYYY-MM') = ${competencia}`))
+    .returning({ id: presencas.id })
+  revalidarFrequencia()
+  return { ok: true as const, apagadas: apagadas.length }
+}
+
+/** Reinicia (apaga) TODOS os registros de frequência do usuário. */
+export async function reiniciarFrequenciaTotal() {
+  const userId = await getGestaoUserId()
+  const apagadas = await db.delete(presencas).where(eq(presencas.userId, userId)).returning({ id: presencas.id })
+  revalidarFrequencia()
+  return { ok: true as const, apagadas: apagadas.length }
+}
 
 const PRESENTE = sql`case when ${presencas.status} in ('presente','atrasado') then 1 else 0 end`
 
@@ -63,12 +134,16 @@ export async function frequenciaMensalPorTurma(competencia: string) {
     )
     .groupBy(presencas.turmaId, sql`to_char(${presencas.data}, 'YYYY-MM')`)
 
-  const detPorTurma = new Map<number, { atletaNome: string; total: number; presentes: number; percentual: number }[]>()
+  const detPorTurma = new Map<
+    number,
+    { atletaId: number; atletaNome: string; total: number; presentes: number; percentual: number }[]
+  >()
   for (const d of detalhe) {
     const arr = detPorTurma.get(Number(d.turmaId)) ?? []
     const total = Number(d.total)
     const presentes = Number(d.presentes)
     arr.push({
+      atletaId: d.atletaId,
       atletaNome: d.atletaNome,
       total,
       presentes,
