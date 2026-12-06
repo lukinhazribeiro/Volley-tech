@@ -79,6 +79,7 @@ export default function StatsDashboard() {
     oposto: 0,
     pipe: 0,
     fundo1: 0,
+    fundo5: 0,
     segunda: 0,
   }
   plays
@@ -96,6 +97,9 @@ export default function StatsDashboard() {
     pingo: 0,
     ataque_5: 0,
     ataque_1: 0,
+    reto: 0,
+    bola_gratis: 0,
+    bola_segunda: 0,
   }
   plays
     .filter((play) => play.status === "levantamento" && play.attackType)
@@ -109,6 +113,7 @@ export default function StatsDashboard() {
     oposto: {},
     pipe: {},
     fundo1: {},
+    fundo5: {},
     segunda: {},
   }
   plays

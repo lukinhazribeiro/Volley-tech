@@ -1,39 +1,41 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Button } from "@/components/attack/ui/button"
-import { Check, X, History, User, Users, ArrowLeft } from "lucide-react"
+import { Check, History, Undo2, User, Users } from "lucide-react"
 import {
   type Team,
-  type SetPosition,
-  type AttackType,
-  type ResultType,
+  type AttackOrigin,
   type NoSetReason,
   type Play,
   type Session,
   type Setters,
   type TeamNames,
-  setPositions,
-  attackTypes,
-  specialAttackTypes,
-  attackTypeLabels,
-  attackLineColors,
-  getStats,
-  getStatsBySetter,
-  getSetterName,
-  getAttackLinesWithOrigin,
-  getAttackLegend,
-  getAttackByPosition,
+  classifyAttack,
+  getSetScore,
+  playSet,
 } from "@/lib/attack/volley-stats"
-import { exportToPDF, buildAttackReportHTML } from "@/lib/attack/export-pdf"
-import { ExportPdfMenu } from "@/components/attack/export-pdf-menu"
+import { exportToPDF } from "@/lib/attack/export-pdf"
 import { LastPlaysPanel } from "@/components/attack/last-plays-panel"
-import { SetterComparisonChart } from "@/components/attack/distribution-charts"
-import { AttackCourt } from "@/components/attack/attack-court"
+import { HistoryView, SessionStatsView } from "@/components/attack/collector/session-views"
+import { TeamAnalysis } from "@/components/attack/collector/team-analysis"
+import {
+  BackButton,
+  CollectorHeader,
+  Scoreboard,
+  StepTitle,
+  TeamChip,
+  type MenuAction,
+} from "@/components/attack/collector/collector-chrome"
+import { LiftQuestion, TeamSelect, type LiftChoice } from "@/components/attack/collector/lift-steps"
+import { AttackRegistration, type AttackResult } from "@/components/attack/collector/attack-registration"
+import { Target, Volleyball } from "lucide-react"
+import "@/components/attack/collector/collector.css"
 
 const today = () => new Date().toLocaleDateString("pt-BR")
 
-export default function RegisterPlays() {
+type MainTab = "collector" | "teamA" | "teamB"
+
+export default function RegisterPlays({ onBack }: { onBack?: () => void }) {
   const [settersA, setSettersA] = useState<Setters>({ setter1: "", setter2: "", active: 1 })
   const [settersB, setSettersB] = useState<Setters>({ setter1: "", setter2: "", active: 1 })
   const [showSetterConfig, setShowSetterConfig] = useState(false)
@@ -42,17 +44,20 @@ export default function RegisterPlays() {
 
   const [currentPhase, setCurrentPhase] = useState(0)
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null)
-  const [selectedPosition, setSelectedPosition] = useState<SetPosition | null>(null)
-  const [selectedAttackType, setSelectedAttackType] = useState<AttackType | null>(null)
+  const [liftChoice, setLiftChoice] = useState<LiftChoice | null>(null)
+  const [origin, setOrigin] = useState<AttackOrigin | null>(null)
+  const [destination, setDestination] = useState<number | null>(null)
+  const [attackResult, setAttackResult] = useState<AttackResult | null>(null)
+  const [reboundNotice, setReboundNotice] = useState(false)
+  const [currentSet, setCurrentSet] = useState(1)
 
   const [currentSessionPlays, setCurrentSessionPlays] = useState<Play[]>([])
   const [sessions, setSessions] = useState<Session[]>([])
   const [viewMode, setViewMode] = useState<"collector" | "history">("collector")
   const [selectedSessionForStats, setSelectedSessionForStats] = useState<Session | null>(null)
-  const [mainTab, setMainTab] = useState<"collector" | "teamA" | "teamB">("collector")
+  const [mainTab, setMainTab] = useState<MainTab>("collector")
   const [loaded, setLoaded] = useState(false)
 
-  // Load from localStorage on mount
   useEffect(() => {
     const saved = localStorage.getItem("volleystats_current")
     if (saved) setCurrentSessionPlays(JSON.parse(saved))
@@ -63,7 +68,6 @@ export default function RegisterPlays() {
     setLoaded(true)
   }, [])
 
-  // Persist current plays + team names
   useEffect(() => {
     if (!loaded) return
     localStorage.setItem("volleystats_current", JSON.stringify(currentSessionPlays))
@@ -72,110 +76,70 @@ export default function RegisterPlays() {
 
   const getActiveSetter = (team: Team) => (team === "A" ? settersA.active : settersB.active)
 
-  function switchSetter(team: Team) {
-    if (team === "A") setSettersA((s) => ({ ...s, active: s.active === 1 ? 2 : 1 }))
-    else setSettersB((s) => ({ ...s, active: s.active === 1 ? 2 : 1 }))
+  function clearAttackFields() {
+    setOrigin(null)
+    setDestination(null)
+    setAttackResult(null)
   }
 
   function resetCollector() {
     setCurrentPhase(0)
     setSelectedTeam(null)
-    setSelectedPosition(null)
-    setSelectedAttackType(null)
+    setLiftChoice(null)
+    setReboundNotice(false)
+    clearAttackFields()
+  }
+
+  function addPlay(play: Omit<Play, "id" | "timestamp" | "set" | "setter">, team: Team) {
+    const full: Play = {
+      ...play,
+      id: Date.now(),
+      timestamp: new Date(),
+      set: currentSet,
+      setter: getActiveSetter(team),
+    }
+    setCurrentSessionPlays((prev) => [full, ...prev])
   }
 
   function selectTeam(team: Team) {
     setSelectedTeam(team)
+    setLiftChoice(null)
     setCurrentPhase(1)
   }
 
-  function selectStatus(hasSet: boolean) {
-    if (hasSet) {
+  function registerLift() {
+    if (!selectedTeam || !liftChoice) return
+    if (liftChoice === "sim") {
+      clearAttackFields()
       setCurrentPhase(2)
-    } else {
-      // Sem levantamento: pedir o motivo (erro de levantamento ou erro de saque adversário)
-      setCurrentPhase(5)
+      return
     }
-  }
-
-  function selectNoSetReason(reason: NoSetReason) {
-    if (!selectedTeam) return
-    const play: Play = {
-      id: Date.now(),
-      team: selectedTeam,
-      status: "sem_sequencia",
-      noSetReason: reason,
-      timestamp: new Date(),
-      setter: getActiveSetter(selectedTeam),
-    }
-    setCurrentSessionPlays((prev) => [play, ...prev])
+    const reason: NoSetReason = liftChoice
+    addPlay({ team: selectedTeam, status: "sem_sequencia", noSetReason: reason }, selectedTeam)
     resetCollector()
   }
 
-  function selectPosition(position: SetPosition) {
-    setSelectedPosition(position)
-    // "Segunda" (bola de segunda do levantador) vai direto para o resultado:
-    // Ponto, Bloqueio, Certo ou Erro — sem escolher direção do ataque.
-    if (position === "segunda") {
-      setCurrentPhase(6)
-    } else {
-      setCurrentPhase(3)
-    }
-  }
-
-  function selectSegundaResult(kind: "ponto" | "bloqueio" | "certo" | "erro") {
-    if (!selectedTeam || !selectedPosition) return
+  function registerAttack() {
+    if (!selectedTeam || !origin || !destination || !attackResult) return
+    const classification = classifyAttack(origin, destination)
     const base = {
-      id: Date.now(),
       team: selectedTeam,
       status: "levantamento" as const,
-      position: selectedPosition,
-      timestamp: new Date(),
-      setter: getActiveSetter(selectedTeam),
+      position: classification.position,
+      origin,
+      destination,
+      direction: classification.label,
     }
-    // "Bloqueio" credita o ponto ao adversário (igual ao attackType "bloqueado").
-    // Os demais são registrados como resultado da jogada.
-    const play: Play =
-      kind === "bloqueio"
-        ? { ...base, attackType: "bloqueado" }
-        : { ...base, result: kind as ResultType }
-    setCurrentSessionPlays((prev) => [play, ...prev])
-    resetCollector()
-  }
-
-  function selectAttackType(attackType: AttackType) {
-    setSelectedAttackType(attackType)
-    if (attackType === "bloqueado") {
-      if (!selectedTeam || !selectedPosition) return
-      const newPlay: Play = {
-        id: Date.now(),
-        team: selectedTeam,
-        status: "levantamento",
-        position: selectedPosition,
-        attackType,
-        timestamp: new Date(),
-        setter: getActiveSetter(selectedTeam),
-      }
-      setCurrentSessionPlays((prev) => [newPlay, ...prev])
-      resetCollector()
+    if (attackResult === "bloqueado") {
+      addPlay({ ...base, attackType: "bloqueado" }, selectedTeam)
+    } else if (attackResult === "rebote") {
+      addPlay({ ...base, attackType: classification.attackType, result: "certo", rebound: true }, selectedTeam)
+      clearAttackFields()
+      setReboundNotice(true)
+      return
     } else {
-      setCurrentPhase(4)
+      addPlay({ ...base, attackType: classification.attackType, result: attackResult }, selectedTeam)
     }
-  }
-
-  function selectResult(result: ResultType) {
-    if (!selectedTeam || !selectedPosition || !selectedAttackType) return
-    const play: Play = {
-      id: Date.now(),
-      team: selectedTeam,
-      status: "levantamento",
-      position: selectedPosition,
-      attackType: selectedAttackType,
-      result,
-      timestamp: new Date(),
-      setter: getActiveSetter(selectedTeam),
-    }
-    setCurrentSessionPlays((prev) => [play, ...prev])
     resetCollector()
   }
 
@@ -204,6 +168,7 @@ export default function RegisterPlays() {
     setSettersA({ setter1: "", setter2: "", active: 1 })
     setSettersB({ setter1: "", setter2: "", active: 1 })
     setTeamNames({ A: "Equipe A", B: "Equipe B" })
+    setCurrentSet(1)
     resetCollector()
     localStorage.removeItem("volleystats_current")
     alert("Sessão salva! Nova leitura iniciada.")
@@ -219,797 +184,307 @@ export default function RegisterPlays() {
   function undoLastPlay() {
     if (currentSessionPlays.length === 0) return
     setCurrentSessionPlays((prev) => prev.slice(1))
+    setReboundNotice(false)
   }
 
-  const phaseLabel =
-    currentPhase === 0
-      ? "Selecione a equipe"
-      : currentPhase === 1
-        ? "Houve levantamento?"
-        : currentPhase === 5
-          ? "Motivo (sem levantamento)"
-          : currentPhase === 2
-            ? "Posição do levantamento"
-            : currentPhase === 3
-              ? "Tipo de ataque"
-              : currentPhase === 6
-                ? "Resultado da segunda"
-                : "Resultado"
+  function openHistory() {
+    setViewMode("history")
+    setMainTab("collector")
+  }
+
+  function goBack() {
+    if (selectedSessionForStats) {
+      setSelectedSessionForStats(null)
+      setViewMode("history")
+    } else if (viewMode === "history" || mainTab !== "collector") {
+      setViewMode("collector")
+      setMainTab("collector")
+    } else if (currentPhase === 2) {
+      clearAttackFields()
+      setReboundNotice(false)
+      setCurrentPhase(1)
+    } else if (currentPhase === 1) {
+      resetCollector()
+    } else {
+      onBack?.()
+    }
+  }
+
+  const hasPlays = currentSessionPlays.length > 0
+  const inCollector = viewMode === "collector" && !selectedSessionForStats && mainTab === "collector"
+  const score = getSetScore(currentSessionPlays, currentSet)
+
+  const menuActions: MenuAction[] = [
+    { label: "Equipes", icon: <Users className="size-4" aria-hidden="true" />, onClick: () => setShowTeamNameConfig((v) => !v) },
+    { label: "Levantadores", icon: <User className="size-4" aria-hidden="true" />, onClick: () => setShowSetterConfig((v) => !v) },
+    { label: "Finalizar Leitura", icon: <Check className="size-4" aria-hidden="true" />, onClick: finalizeSession },
+    { label: `Histórico (${sessions.length})`, icon: <History className="size-4" aria-hidden="true" />, onClick: openHistory },
+    ...(hasPlays
+      ? [{ label: "Desfazer última jogada", icon: <Undo2 className="size-4" aria-hidden="true" />, onClick: undoLastPlay, tone: "danger" as const }]
+      : []),
+  ]
+
+  const tabs: { id: MainTab; label: string }[] = [
+    { id: "collector", label: "Coletor" },
+    { id: "teamA", label: teamNames.A },
+    { id: "teamB", label: teamNames.B },
+  ]
+
+  const canRegisterAttack = Boolean(origin && destination && attackResult)
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="bg-white rounded-xl shadow-sm border border-orange-100 p-4 mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h1 className="text-xl font-bold text-slate-800">Análise de Voleibol</h1>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => setShowTeamNameConfig((v) => !v)}>
-                <Users className="w-4 h-4 mr-1" />
-                Equipes
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowSetterConfig((v) => !v)}>
-                <User className="w-4 h-4 mr-1" />
-                Levantadores
-              </Button>
-              <Button size="sm" className="bg-orange-600 hover:bg-orange-700 text-white" onClick={finalizeSession}>
-                <Check className="w-4 h-4 mr-1" />
-                Finalizar Leitura
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setViewMode("history")
-                  setMainTab("collector")
-                }}
-              >
-                <History className="w-4 h-4 mr-1" />
-                Histórico ({sessions.length})
-              </Button>
-              {currentSessionPlays.length > 0 && (
-                <Button variant="destructive" size="sm" onClick={undoLastPlay}>
-                  Desfazer
-                </Button>
-              )}
-            </div>
-          </div>
+    <div className="atk">
+      <div
+        className={`mx-auto flex flex-col gap-4 px-4 pb-24 pt-4 ${
+          mainTab !== "collector" && viewMode === "collector" && !selectedSessionForStats ? "max-w-5xl" : "max-w-3xl"
+        }`}
+      >
+        <CollectorHeader actions={menuActions} />
 
-          {showTeamNameConfig && (
-            <div className="mt-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <h3 className="font-semibold text-slate-700 mb-3">Nomes das Equipes</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-1 bg-blue-100 text-blue-700 text-sm font-medium rounded">A</span>
-                  <input
-                    type="text"
-                    placeholder="Nome da Equipe A"
-                    value={teamNames.A}
-                    onChange={(e) => setTeamNames((t) => ({ ...t, A: e.target.value }))}
-                    className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-1 bg-red-100 text-red-700 text-sm font-medium rounded">B</span>
-                  <input
-                    type="text"
-                    placeholder="Nome da Equipe B"
-                    value={teamNames.B}
-                    onChange={(e) => setTeamNames((t) => ({ ...t, B: e.target.value }))}
-                    className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {showSetterConfig && (
-            <div className="mt-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
-              <h3 className="font-semibold text-slate-700 mb-3">Configurar Levantadores</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
-                  <h4 className="font-medium text-blue-800 mb-2">{teamNames.A}</h4>
-                  <div className="space-y-2">
-                    {[1, 2].map((num) => (
-                      <div key={num} className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          placeholder={`Levantador ${num} (nome/número)`}
-                          value={num === 1 ? settersA.setter1 : settersA.setter2}
-                          onChange={(e) =>
-                            setSettersA((s) => ({
-                              ...s,
-                              [num === 1 ? "setter1" : "setter2"]: e.target.value,
-                            }))
-                          }
-                          className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md"
-                        />
-                        <button
-                          className={`px-3 py-1 text-sm rounded-md ${settersA.active === num ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600"}`}
-                          onClick={() => setSettersA((s) => ({ ...s, active: num }))}
-                        >
-                          Em quadra
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="p-3 bg-red-50 rounded-lg border border-red-200">
-                  <h4 className="font-medium text-red-800 mb-2">{teamNames.B}</h4>
-                  <div className="space-y-2">
-                    {[1, 2].map((num) => (
-                      <div key={num} className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          placeholder={`Levantador ${num} (nome/número)`}
-                          value={num === 1 ? settersB.setter1 : settersB.setter2}
-                          onChange={(e) =>
-                            setSettersB((s) => ({
-                              ...s,
-                              [num === 1 ? "setter1" : "setter2"]: e.target.value,
-                            }))
-                          }
-                          className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-md"
-                        />
-                        <button
-                          className={`px-3 py-1 text-sm rounded-md ${settersB.active === num ? "bg-red-500 text-white" : "bg-slate-200 text-slate-600"}`}
-                          onClick={() => setSettersB((s) => ({ ...s, active: num }))}
-                        >
-                          Em quadra
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <p className="text-xs text-slate-500 mt-2">
-                Clique em "Em quadra" para indicar qual levantador está jogando. As jogadas serão registradas para o
-                levantador ativo.
-              </p>
-            </div>
-          )}
+        <div>
+          <BackButton onClick={goBack} />
         </div>
 
-        {/* Tabs - ocultas no histórico para não sobrepor o coletor */}
-        {viewMode === "collector" && !selectedSessionForStats && (
-          <div className="flex border-b border-slate-200 mb-4 bg-white rounded-t-lg">
-            <button
-              className={`flex-1 py-3 px-4 text-sm font-medium border-b-2 transition-colors ${mainTab === "collector" ? "border-orange-600 text-orange-600" : "border-transparent text-slate-500 hover:text-slate-700"}`}
-              onClick={() => {
-                setMainTab("collector")
-                setViewMode("collector")
-                setSelectedSessionForStats(null)
-              }}
-            >
-              Coletor
-            </button>
-            <button
-              className={`flex-1 py-3 px-4 text-sm font-medium border-b-2 transition-colors ${mainTab === "teamA" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-700"}`}
-              onClick={() => {
-                setMainTab("teamA")
-                setViewMode("collector")
-                setSelectedSessionForStats(null)
-              }}
-            >
-              {teamNames.A}
-            </button>
-            <button
-              className={`flex-1 py-3 px-4 text-sm font-medium border-b-2 transition-colors ${mainTab === "teamB" ? "border-red-500 text-red-500" : "border-transparent text-slate-500 hover:text-slate-700"}`}
-              onClick={() => {
-                setMainTab("teamB")
-                setViewMode("collector")
-                setSelectedSessionForStats(null)
-              }}
-            >
-              {teamNames.B}
-            </button>
+        {inCollector && currentPhase === 0 && (
+          <>
+            <StepTitle>Análise de Voleibol</StepTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="atk-pill" onClick={() => setShowTeamNameConfig((v) => !v)}>
+                <Users className="size-4" aria-hidden="true" />
+                Equipes
+              </button>
+              <button type="button" className="atk-pill" onClick={() => setShowSetterConfig((v) => !v)}>
+                <User className="size-4" aria-hidden="true" />
+                Levantadores
+              </button>
+              <button type="button" className="atk-pill atk-pill--orange" onClick={finalizeSession}>
+                <Check className="size-4" aria-hidden="true" />
+                Finalizar Leitura
+              </button>
+              <button type="button" className="atk-pill" onClick={openHistory}>
+                <History className="size-4" aria-hidden="true" />
+                Histórico ({sessions.length})
+              </button>
+              {hasPlays && (
+                <button type="button" className="atk-pill atk-pill--danger" onClick={undoLastPlay}>
+                  <Undo2 className="size-4" aria-hidden="true" />
+                  Desfazer
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
+        {showTeamNameConfig && (
+          <section className="atk-panel p-4">
+            <h3 className="mb-3 font-bold">Nomes das Equipes</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {(["A", "B"] as Team[]).map((team) => (
+                <label key={team} className="flex items-center gap-2">
+                  <span
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold text-white ${
+                      team === "A" ? "bg-[#2f7bff]" : "bg-[#ff8a00]"
+                    }`}
+                  >
+                    {team}
+                  </span>
+                  <span className="sr-only">Nome da Equipe {team}</span>
+                  <input
+                    type="text"
+                    placeholder={`Nome da Equipe ${team}`}
+                    value={teamNames[team]}
+                    onChange={(e) => setTeamNames((t) => ({ ...t, [team]: e.target.value }))}
+                    className="atk-input"
+                  />
+                </label>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {showSetterConfig && (
+          <section className="atk-panel p-4">
+            <h3 className="mb-3 font-bold">Configurar Levantadores</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {(["A", "B"] as Team[]).map((team) => {
+                const setters = team === "A" ? settersA : settersB
+                const update = team === "A" ? setSettersA : setSettersB
+                return (
+                  <div key={team} className="rounded-xl border border-[rgba(47,123,255,0.4)] p-3">
+                    <h4 className="mb-2 font-semibold">{teamNames[team]}</h4>
+                    <div className="flex flex-col gap-2">
+                      {[1, 2].map((num) => (
+                        <div key={num} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            aria-label={`Levantador ${num} da ${teamNames[team]}`}
+                            placeholder={`Levantador ${num} (nome/número)`}
+                            value={num === 1 ? setters.setter1 : setters.setter2}
+                            onChange={(e) => update((s) => ({ ...s, [num === 1 ? "setter1" : "setter2"]: e.target.value }))}
+                            className="atk-input"
+                          />
+                          <button
+                            type="button"
+                            className={`atk-pill shrink-0 ${setters.active === num ? "atk-pill--orange" : ""}`}
+                            aria-pressed={setters.active === num}
+                            onClick={() => update((s) => ({ ...s, active: num }))}
+                          >
+                            Em quadra
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            <p className="mt-2 text-xs text-[var(--atk-muted)]">
+              Clique em &quot;Em quadra&quot; para indicar qual levantador está jogando. As jogadas serão registradas
+              para o levantador ativo.
+            </p>
+          </section>
+        )}
+
+        {viewMode === "collector" && !selectedSessionForStats && currentPhase === 0 && (
+          <div role="tablist" aria-label="Seções" className="atk-panel flex overflow-hidden px-2">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={mainTab === tab.id}
+                className="atk-tab truncate"
+                onClick={() => {
+                  setMainTab(tab.id)
+                  setViewMode("collector")
+                  setSelectedSessionForStats(null)
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         )}
 
         {viewMode === "history" && !selectedSessionForStats ? (
-          <HistoryView
-            sessions={sessions}
-            onView={(s) => {
-              setSelectedSessionForStats(s)
-              setMainTab("collector")
-            }}
-            onExport={(s, teams) => exportToPDF(currentSessionPlays, teamNames, settersA, settersB, s, teams)}
-            onDelete={deleteSession}
-            onBack={() => {
-              setViewMode("collector")
-              setMainTab("collector")
-            }}
-          />
+          <div className="rounded-2xl bg-white p-1 text-slate-900">
+            <HistoryView
+              sessions={sessions}
+              onView={(s) => {
+                setSelectedSessionForStats(s)
+                setMainTab("collector")
+              }}
+              onExport={(s, teams) => exportToPDF(currentSessionPlays, teamNames, settersA, settersB, s, teams)}
+              onDelete={deleteSession}
+              onBack={() => {
+                setViewMode("collector")
+                setMainTab("collector")
+              }}
+            />
+          </div>
         ) : selectedSessionForStats ? (
-          <SessionStatsView
-            session={selectedSessionForStats}
-            onExport={(s, teams) => exportToPDF(currentSessionPlays, teamNames, settersA, settersB, s, teams)}
-            onBack={() => {
-              setSelectedSessionForStats(null)
-              setViewMode("history")
-            }}
-          />
+          <div className="rounded-2xl bg-white p-1 text-slate-900">
+            <SessionStatsView
+              session={selectedSessionForStats}
+              onExport={(s, teams) => exportToPDF(currentSessionPlays, teamNames, settersA, settersB, s, teams)}
+              onBack={() => {
+                setSelectedSessionForStats(null)
+                setViewMode("history")
+              }}
+            />
+          </div>
         ) : mainTab === "collector" ? (
-          <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-sm">
-            {selectedTeam && (
-              <div
-                className={`mb-4 p-2 rounded-lg text-center text-sm ${selectedTeam === "A" ? "bg-blue-50 text-blue-700" : "bg-red-50 text-red-700"}`}
-              >
-                <span className="font-medium">Levantador em quadra:</span>{" "}
-                {getSetterName(selectedTeam, getActiveSetter(selectedTeam), settersA, settersB)}
-                <button
-                  className="ml-2 px-2 py-1 text-xs rounded bg-slate-200 hover:bg-slate-300 text-slate-700"
-                  onClick={() => switchSetter(selectedTeam)}
-                >
-                  Substituir
-                </button>
-              </div>
+          <>
+            {currentPhase > 0 && selectedTeam && (
+              <>
+                {currentPhase === 1 ? (
+                  <StepTitle
+                    icon={<Volleyball className="size-10 shrink-0 text-[var(--atk-orange)]" aria-hidden="true" />}
+                    right={<TeamChip team={selectedTeam} teamNames={teamNames} onChange={setSelectedTeam} />}
+                  >
+                    Houve Levantamento?
+                  </StepTitle>
+                ) : (
+                  <StepTitle
+                    icon={<Target className="size-9 shrink-0 text-[var(--atk-orange)]" aria-hidden="true" />}
+                    right={<TeamChip team={selectedTeam} teamNames={teamNames} />}
+                  >
+                    Registro do Ataque
+                  </StepTitle>
+                )}
+
+                {currentPhase === 1 && <LiftQuestion choice={liftChoice} onChoose={setLiftChoice} />}
+
+                {currentPhase === 2 && (
+                  <>
+                    {reboundNotice && (
+                      <p
+                        role="status"
+                        className="rounded-xl border border-teal-300/60 bg-teal-500/15 px-3 py-2 text-sm font-semibold text-teal-100"
+                      >
+                        Rebote registrado. Registre agora o novo ataque de {teamNames[selectedTeam]}.
+                      </p>
+                    )}
+                    <AttackRegistration
+                      origin={origin}
+                      destination={destination}
+                      result={attackResult}
+                      onOrigin={setOrigin}
+                      onDestination={setDestination}
+                      onResult={setAttackResult}
+                    />
+                  </>
+                )}
+
+                <div className="grid grid-cols-[1fr_auto] gap-3 sm:grid-cols-[2fr_1fr]">
+                  <button
+                    type="button"
+                    className="atk-cta"
+                    disabled={currentPhase === 1 ? !liftChoice : !canRegisterAttack}
+                    onClick={currentPhase === 1 ? registerLift : registerAttack}
+                  >
+                    <Check className="size-6 stroke-[3]" aria-hidden="true" />
+                    Registrar Ação
+                  </button>
+                  <button type="button" className="atk-ghost px-4" disabled={!hasPlays} onClick={undoLastPlay}>
+                    <Undo2 className="size-5" aria-hidden="true" />
+                    Desfazer
+                  </button>
+                </div>
+              </>
             )}
 
-            <div className="flex justify-center gap-2 mb-6">
-              {[0, 1, 2, 3, 4].map((phase) => (
-                <div
-                  key={phase}
-                  className={`w-3 h-3 rounded-full transition-colors ${currentPhase >= phase ? "bg-orange-600" : "bg-orange-200"}`}
-                />
-              ))}
-            </div>
+            {currentPhase === 0 && <TeamSelect teamNames={teamNames} onSelect={selectTeam} />}
 
-            <div className="rounded-2xl border-2 border-slate-200 bg-slate-50/60 p-6">
-            <p className="text-center text-sm font-semibold uppercase tracking-wide text-slate-500 mb-4">{phaseLabel}</p>
+            <LastPlaysPanel
+              plays={currentSessionPlays}
+              teamNames={teamNames}
+              setNumber={currentSet}
+              variant={currentPhase === 0 ? "legend" : "scores"}
+            />
 
             {currentPhase === 0 && (
-              <div className="flex justify-center gap-4">
-                <button
-                  className="w-24 h-24 rounded-2xl border-2 border-blue-700 bg-blue-600 hover:bg-blue-700 text-white font-bold text-2xl shadow-sm transition-transform hover:scale-105 active:scale-95 flex flex-col items-center justify-center"
-                  onClick={() => selectTeam("A")}
-                >
-                  A
-                  <span className="text-[10px] font-medium opacity-80 mt-0.5 max-w-[5rem] truncate">
-                    {teamNames.A}
-                  </span>
-                </button>
-                <button
-                  className="w-24 h-24 rounded-2xl border-2 border-red-600 bg-red-500 hover:bg-red-600 text-white font-bold text-2xl shadow-sm transition-transform hover:scale-105 active:scale-95 flex flex-col items-center justify-center"
-                  onClick={() => selectTeam("B")}
-                >
-                  B
-                  <span className="text-[10px] font-medium opacity-80 mt-0.5 max-w-[5rem] truncate">
-                    {teamNames.B}
-                  </span>
-                </button>
-              </div>
+              <Scoreboard teamNames={teamNames} score={score} setNumber={currentSet} onSetChange={setCurrentSet} />
             )}
 
-            {currentPhase === 1 && (
-              <div className="flex justify-center gap-4">
-                <button
-                  className="w-24 h-24 rounded-2xl border-2 border-green-700 bg-green-600 hover:bg-green-700 text-white shadow-sm transition-transform hover:scale-105 active:scale-95 flex flex-col items-center justify-center gap-1"
-                  onClick={() => selectStatus(true)}
-                >
-                  <Check className="w-7 h-7" />
-                  <span className="text-xs font-medium">Sim</span>
-                </button>
-                <button
-                  className="w-24 h-24 rounded-2xl border-2 border-red-600 bg-red-500 hover:bg-red-600 text-white shadow-sm transition-transform hover:scale-105 active:scale-95 flex flex-col items-center justify-center gap-1"
-                  onClick={() => selectStatus(false)}
-                >
-                  <X className="w-7 h-7" />
-                  <span className="text-xs font-medium">Não</span>
-                </button>
-              </div>
+            {currentSessionPlays.some((p) => playSet(p) !== currentSet) && (
+              <p className="text-center text-xs text-[var(--atk-muted)]">
+                O placar e o gráfico mostram apenas o set {currentSet}. Use as setas do placar para trocar de set.
+              </p>
             )}
-
-            {currentPhase === 5 && selectedTeam && (
-              <div className="flex flex-col sm:flex-row justify-center gap-3 max-w-lg mx-auto">
-                <button
-                  className="flex-1 min-h-24 rounded-2xl border-2 border-red-600 bg-red-500 hover:bg-red-600 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95 flex flex-col items-center justify-center gap-1 px-3 py-4"
-                  onClick={() => selectNoSetReason("erro_levantamento")}
-                >
-                  <span className="text-sm">Erro de levantamento</span>
-                  <span className="text-[11px] font-medium opacity-80">
-                    Ponto para {selectedTeam === "A" ? teamNames.B : teamNames.A}
-                  </span>
-                </button>
-                <button
-                  className="flex-1 min-h-24 rounded-2xl border-2 border-green-700 bg-green-600 hover:bg-green-700 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95 flex flex-col items-center justify-center gap-1 px-3 py-4"
-                  onClick={() => selectNoSetReason("erro_saque_adversario")}
-                >
-                  <span className="text-sm">Erro de saque adversário</span>
-                  <span className="text-[11px] font-medium opacity-80">
-                    Ponto para {selectedTeam === "A" ? teamNames.A : teamNames.B}
-                  </span>
-                </button>
-              </div>
-            )}
-
-            {currentPhase === 2 && (
-              <div className="grid grid-cols-3 gap-3 max-w-sm mx-auto">
-                {setPositions.map((pos) => (
-                  <button
-                    key={pos.value}
-                    className="aspect-square flex flex-col items-center justify-center rounded-2xl bg-orange-50 hover:bg-orange-100 border-2 border-orange-200 hover:border-orange-400 text-center transition-all hover:scale-105 active:scale-95"
-                    onClick={() => selectPosition(pos.value)}
-                  >
-                    <span className="block font-semibold text-slate-800">{pos.label}</span>
-                    <span className="text-xs text-slate-500">{pos.description}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {currentPhase === 3 && (
-              <div className="max-w-md mx-auto">
-                <div className="grid grid-cols-3 gap-3">
-                  {(selectedPosition === "meio" || selectedPosition === "pipe" ? specialAttackTypes : attackTypes).map(
-                    (att) => (
-                      <button
-                        key={att.value}
-                        className="aspect-square flex items-center justify-center rounded-2xl bg-orange-50 hover:bg-orange-100 border-2 border-orange-200 hover:border-orange-400 text-sm font-medium text-slate-800 text-center transition-all hover:scale-105 active:scale-95 px-2"
-                        onClick={() => selectAttackType(att.value)}
-                      >
-                        {att.label}
-                      </button>
-                    ),
-                  )}
-                </div>
-              </div>
-            )}
-
-            {currentPhase === 4 && (
-              <div className="flex justify-center gap-3">
-                <button
-                  className="w-24 h-24 rounded-2xl border-2 border-green-700 bg-green-600 hover:bg-green-700 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95"
-                  onClick={() => selectResult("ponto")}
-                >
-                  Ponto
-                </button>
-                <button
-                  className="w-24 h-24 rounded-2xl border-2 border-blue-700 bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95"
-                  onClick={() => selectResult("certo")}
-                >
-                  Certo
-                </button>
-                <button
-                  className="w-24 h-24 rounded-2xl border-2 border-red-600 bg-red-500 hover:bg-red-600 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95"
-                  onClick={() => selectResult("erro")}
-                >
-                  Erro
-                </button>
-              </div>
-            )}
-
-            {currentPhase === 6 && (
-              <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto">
-                <button
-                  className="h-24 rounded-2xl border-2 border-green-700 bg-green-600 hover:bg-green-700 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95"
-                  onClick={() => selectSegundaResult("ponto")}
-                >
-                  Ponto
-                </button>
-                <button
-                  className="h-24 rounded-2xl border-2 border-slate-600 bg-slate-500 hover:bg-slate-600 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95"
-                  onClick={() => selectSegundaResult("bloqueio")}
-                >
-                  Bloqueio
-                </button>
-                <button
-                  className="h-24 rounded-2xl border-2 border-blue-700 bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95"
-                  onClick={() => selectSegundaResult("certo")}
-                >
-                  Certo
-                </button>
-                <button
-                  className="h-24 rounded-2xl border-2 border-red-600 bg-red-500 hover:bg-red-600 text-white font-semibold shadow-sm transition-transform hover:scale-105 active:scale-95"
-                  onClick={() => selectSegundaResult("erro")}
-                >
-                  Erro
-                </button>
-              </div>
-            )}
-            </div>
-
-            {currentSessionPlays.length > 0 && (
-              <LastPlaysPanel plays={currentSessionPlays} teamNames={teamNames} />
-            )}
-          </div>
+          </>
         ) : (
-          <TeamStatsView
+          <TeamAnalysis
+            key={mainTab}
             team={mainTab === "teamA" ? "A" : "B"}
-            currentSessionPlays={currentSessionPlays}
+            onTeamChange={(team) => setMainTab(team === "A" ? "teamA" : "teamB")}
+            plays={currentSessionPlays}
             teamNames={teamNames}
             settersA={settersA}
             settersB={settersB}
           />
         )}
       </div>
-    </div>
-  )
-}
-
-function HistoryView({
-  sessions,
-  onView,
-  onExport,
-  onDelete,
-  onBack,
-}: {
-  sessions: Session[]
-  onView: (s: Session) => void
-  onExport: (s: Session, teams: Team[]) => void
-  onDelete: (id: number) => void
-  onBack: () => void
-}) {
-  return (
-    <div className="max-w-6xl mx-auto">
-      <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-slate-800">Histórico de Leituras</h2>
-          <Button variant="outline" size="sm" onClick={onBack}>
-            <ArrowLeft className="w-4 h-4 mr-1" />
-            Voltar ao Coletor
-          </Button>
-        </div>
-        {sessions.length === 0 ? (
-          <p className="text-slate-500 text-center py-8">Nenhuma sessão salva</p>
-        ) : (
-          <div className="space-y-2">
-            {sessions.map((session) => (
-              <div
-                key={session.id}
-                className="flex items-center justify-between p-3 bg-slate-50 rounded border hover:border-blue-300"
-              >
-                <div>
-                  <h3 className="font-semibold text-slate-800">{session.name}</h3>
-                  <p className="text-sm text-slate-500">
-                    {new Date(session.date).toLocaleString("pt-BR")} • {session.plays.length} jogadas
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button className="px-3 py-1 text-sm rounded bg-blue-600 text-white" onClick={() => onView(session)}>
-                    Ver
-                  </button>
-                  <ExportPdfMenu
-                    teamNames={session.teamNames}
-                    onExport={(teams) => onExport(session, teams)}
-                  />
-                  <button
-                    className="px-3 py-1 text-sm rounded bg-red-500 text-white"
-                    onClick={() => onDelete(session.id)}
-                  >
-                    Excluir
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function SessionStatsView({
-  session,
-  onExport,
-  onBack,
-}: {
-  session: Session
-  onExport: (s: Session, teams: Team[]) => void
-  onBack: () => void
-}) {
-  // Renderiza EXATAMENTE o mesmo conteúdo do PDF oficial (documento salvo).
-  const report = buildAttackReportHTML({
-    currentSessionPlays: session.plays,
-    teamNames: session.teamNames,
-    settersA: session.settersA,
-    settersB: session.settersB,
-    session,
-  })
-
-  return (
-    <div className="max-w-6xl mx-auto">
-      <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm mb-4">
-        <div className="flex justify-between items-center mb-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">{session.name}</h2>
-            <p className="text-sm text-slate-500">
-              {new Date(session.date).toLocaleString("pt-BR")} • {session.plays.length} jogadas
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <ExportPdfMenu teamNames={session.teamNames} onExport={(teams) => onExport(session, teams)} />
-            <Button variant="outline" size="sm" onClick={onBack}>
-              Voltar
-            </Button>
-          </div>
-        </div>
-
-        {report.isEmpty ? (
-          <p className="text-slate-500 text-center py-8">Nenhuma jogada registrada nesta sessão.</p>
-        ) : (
-          <div className="rounded-lg border border-slate-200 bg-white p-4 sm:p-6 overflow-x-auto">
-            <div dangerouslySetInnerHTML={{ __html: report.html }} />
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function TeamStatsView({
-  team,
-  currentSessionPlays,
-  teamNames,
-  settersA,
-  settersB,
-}: {
-  team: Team
-  currentSessionPlays: Play[]
-  teamNames: TeamNames
-  settersA: Setters
-  settersB: Setters
-}) {
-  const teamPlays = currentSessionPlays.filter((p) => p.team === team && p.status === "levantamento")
-  const teamStats = getStats(teamPlays)
-  const statsL1 = getStatsBySetter(teamPlays, 1)
-  const statsL2 = getStatsBySetter(teamPlays, 2)
-  const hasL1 = statsL1.totals[team] > 0
-  const hasL2 = statsL2.totals[team] > 0
-
-  // Filtro do gráfico de direções: "todos" (visão geral sobreposta) ou por local de ataque.
-  const attackByPosition = getAttackByPosition(teamPlays, team)
-  const [courtFilter, setCourtFilter] = useState<SetPosition | "todos">("todos")
-  const activeGroup = attackByPosition.find((g) => g.position === courtFilter)
-  const courtLines =
-    courtFilter === "todos" ? getAttackLinesWithOrigin(teamPlays, team) : (activeGroup?.lines ?? [])
-  const courtLegend =
-    courtFilter === "todos"
-      ? getAttackLegend(teamPlays, team)
-      : (activeGroup?.lines ?? []).map((l) => ({
-          attackType: l.attackType,
-          count: l.count,
-          percentage: l.percentage,
-        }))
-
-  const resultCards = [
-    {
-      key: "ponto" as const,
-      label: "Pontos",
-      symbol: <Check className="w-4 h-4 text-white" />,
-      card: "bg-green-50 border-green-200",
-      circle: "bg-green-600",
-      value: "text-green-700",
-      labelColor: "text-green-600",
-      pctColor: "text-green-500",
-    },
-    {
-      key: "certo" as const,
-      label: "Certos",
-      symbol: <span className="text-white font-bold text-sm">~</span>,
-      card: "bg-blue-50 border-blue-200",
-      circle: "bg-blue-600",
-      value: "text-blue-700",
-      labelColor: "text-blue-600",
-      pctColor: "text-blue-500",
-    },
-    {
-      key: "erro" as const,
-      label: "Erros",
-      symbol: <X className="w-4 h-4 text-white" />,
-      card: "bg-red-50 border-red-200",
-      circle: "bg-red-500",
-      value: "text-red-700",
-      labelColor: "text-red-600",
-      pctColor: "text-red-500",
-    },
-    {
-      key: "bloqueado" as const,
-      label: "Bloqueados",
-      symbol: <span className="text-white font-bold text-sm">#</span>,
-      card: "bg-orange-50 border-orange-200",
-      circle: "bg-orange-500",
-      value: "text-orange-700",
-      labelColor: "text-orange-600",
-      pctColor: "text-orange-500",
-    },
-  ]
-
-  return (
-    <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold ${team === "A" ? "bg-blue-600" : "bg-red-500"}`}
-          >
-            {team}
-          </div>
-          <h2 className="text-lg font-bold text-slate-800">{teamNames[team]}</h2>
-        </div>
-        <span className="px-3 py-1 bg-slate-100 rounded-full text-sm font-medium text-slate-700">
-          {teamStats.totals[team]} jogadas
-        </span>
-      </div>
-
-      {teamStats.totals[team] === 0 ? (
-        <p className="text-slate-500 text-center py-8">Nenhuma jogada registrada para esta equipe</p>
-      ) : (
-        <>
-          {(hasL1 || hasL2) && (
-            <div className="mb-4 p-3 bg-slate-50 rounded-lg">
-              <h4 className="text-sm font-medium text-slate-600 mb-2">Estatísticas por Levantador</h4>
-              <div className="grid grid-cols-2 gap-3">
-                {hasL1 && (
-                  <div className="p-3 bg-white rounded border border-slate-200">
-                    <div className="font-medium text-slate-800">{getSetterName(team, 1, settersA, settersB)}</div>
-                    <div className={`text-2xl font-bold ${team === "A" ? "text-blue-600" : "text-red-500"}`}>
-                      {statsL1.totals[team]}
-                    </div>
-                    <div className="text-xs text-slate-500">jogadas</div>
-                  </div>
-                )}
-                {hasL2 && (
-                  <div className="p-3 bg-white rounded border border-slate-200">
-                    <div className="font-medium text-slate-800">{getSetterName(team, 2, settersA, settersB)}</div>
-                    <div className={`text-2xl font-bold ${team === "A" ? "text-blue-600" : "text-red-500"}`}>
-                      {statsL2.totals[team]}
-                    </div>
-                    <div className="text-xs text-slate-500">jogadas</div>
-                  </div>
-                )}
-              </div>
-
-              {hasL1 && hasL2 && (
-                <div className="mt-3 pt-3 border-t border-slate-200">
-                  <h5 className="text-xs font-medium text-slate-500 mb-2">Comparativo de Distribuição</h5>
-                  <SetterComparisonChart
-                    l1Name={getSetterName(team, 1, settersA, settersB)}
-                    l2Name={getSetterName(team, 2, settersA, settersB)}
-                    l1Positions={statsL1.positions[team] ?? {}}
-                    l2Positions={statsL2.positions[team] ?? {}}
-                    l1Total={statsL1.totals[team]}
-                    l2Total={statsL2.totals[team]}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Quadra */}
-          <div className="mb-6">
-            <h3 className="font-semibold text-slate-700 mb-1">Quadra - Direções de Ataque</h3>
-            <p className="text-xs text-slate-400 mb-3">
-              {courtFilter === "todos"
-                ? "Todas as direções sobrepostas. Filtre por local para leitura individual."
-                : `Direções dos ataques originados na ${activeGroup?.label ?? ""} (${activeGroup?.description ?? ""}).`}
-            </p>
-
-            {/* Filtro por local de ataque */}
-            {attackByPosition.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-2 mb-4">
-                <button
-                  onClick={() => setCourtFilter("todos")}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${courtFilter === "todos" ? "bg-orange-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-orange-50"}`}
-                >
-                  Ver todos
-                </button>
-                {attackByPosition.map((g) => (
-                  <button
-                    key={g.position}
-                    onClick={() => setCourtFilter(g.position)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${courtFilter === g.position ? "bg-orange-600 text-white" : "bg-white border border-slate-200 text-slate-600 hover:bg-orange-50"}`}
-                  >
-                    {g.label} <span className="opacity-70">({g.total})</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <AttackCourt lines={courtLines} />
-
-            <div className="flex flex-wrap justify-center gap-2 mt-3">
-              {courtLegend.map((item) => (
-                <div key={item.attackType} className="flex items-center gap-1 text-xs bg-slate-100 px-2 py-1 rounded">
-                  <span
-                    className="w-3 h-3 rounded-full"
-                    style={{ backgroundColor: attackLineColors[item.attackType as AttackType] }}
-                  />
-                  <span className="text-slate-600">
-                    {attackTypeLabels[item.attackType as AttackType] || item.attackType}:
-                  </span>
-                  <span className="font-semibold">
-                    {item.count} ({item.percentage}%)
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-4 gap-3 mb-6">
-            {resultCards.map((card) => {
-              const value = teamStats.results[team][card.key]
-              const pct = teamStats.totals[team] > 0 ? ((value / teamStats.totals[team]) * 100).toFixed(0) : 0
-              return (
-                <div key={card.key} className={`${card.card} border rounded-lg p-3 text-center`}>
-                  <div className={`w-8 h-8 rounded-full ${card.circle} flex items-center justify-center mx-auto mb-1`}>
-                    {card.symbol}
-                  </div>
-                  <p className={`text-2xl font-bold ${card.value}`}>{value}</p>
-                  <p className={`text-xs ${card.labelColor}`}>{card.label}</p>
-                  <p className={`text-xs ${card.pctColor} mt-1`}>{pct}%</p>
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-gradient-to-br from-orange-50 via-amber-50 to-white border border-orange-100 rounded-lg p-4">
-              <h3 className="font-semibold text-slate-700 mb-4">Distribuição de Levantamentos</h3>
-              <div className="space-y-3">
-                {setPositions.map((pos) => {
-                  const count = teamStats.positions[team]?.[pos.value] || 0
-                  const pct = teamStats.totals[team] > 0 ? (count / teamStats.totals[team]) * 100 : 0
-                  const barColor = team === "A" ? "bg-blue-600" : "bg-red-500"
-                  const boxColor = team === "A" ? "bg-blue-600" : "bg-red-500"
-                  return (
-                    <div key={pos.value} className="flex items-center gap-3">
-                      <div className={`w-12 ${boxColor} text-white p-2 rounded font-bold text-center text-sm`}>
-                        {count}
-                      </div>
-                      <div className="flex-1">
-                        <div className="bg-orange-100 rounded-full p-1 flex items-center">
-                          <div
-                            className={`${barColor} rounded-full p-2 transition-all duration-500`}
-                            style={{ width: `${pct}%`, minWidth: count > 0 ? "0.5rem" : "0" }}
-                          />
-                          <span className="text-slate-700 text-sm font-bold mx-2 whitespace-nowrap">{pos.label}</span>
-                        </div>
-                      </div>
-                      <div className="w-12 text-right text-sm font-bold text-slate-600">{pct.toFixed(0)}%</div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="bg-gradient-to-br from-orange-50 via-amber-50 to-white border border-orange-100 rounded-lg p-4">
-              <h3 className="font-semibold text-slate-700 mb-4">Tipos de Ataque</h3>
-              <div className="space-y-3">
-                {[...attackTypes, ...specialAttackTypes]
-                  .filter((a) => a.value !== "bloqueado")
-                  .map((att) => {
-                    const count = teamStats.attacks[team]?.[att.value] || 0
-                    const pct = teamStats.totals[team] > 0 ? (count / teamStats.totals[team]) * 100 : 0
-                    return (
-                      <div key={att.value} className="flex items-center gap-3">
-                        <div
-                          className="w-12 text-white p-2 rounded font-bold text-center text-sm"
-                          style={{ backgroundColor: attackLineColors[att.value] }}
-                        >
-                          {count}
-                        </div>
-                        <div className="flex-1">
-                          <div className="bg-orange-100 rounded-full p-1 flex items-center">
-                            <div
-                              className="rounded-full p-2 transition-all duration-500"
-                              style={{
-                                width: `${pct}%`,
-                                minWidth: count > 0 ? "0.5rem" : "0",
-                                backgroundColor: attackLineColors[att.value],
-                              }}
-                            />
-                            <span className="text-slate-700 text-sm font-bold mx-2 whitespace-nowrap">{att.label}</span>
-                          </div>
-                        </div>
-                        <div className="w-12 text-right text-sm font-bold text-slate-600">{pct.toFixed(0)}%</div>
-                      </div>
-                    )
-                  })}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
     </div>
   )
 }

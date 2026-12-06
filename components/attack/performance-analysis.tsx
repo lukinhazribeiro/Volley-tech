@@ -51,7 +51,7 @@ interface TeamAggregate {
 }
 
 function emptyPositions(): Record<string, number> {
-  return { ponta: 0, meio: 0, oposto: 0, pipe: 0, fundo1: 0, segunda: 0 }
+  return { ponta: 0, meio: 0, oposto: 0, pipe: 0, fundo1: 0, fundo5: 0, segunda: 0 }
 }
 
 export default function PerformanceAnalysis() {
