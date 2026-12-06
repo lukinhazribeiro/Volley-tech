@@ -31,6 +31,7 @@ import {
   DialogFooter,
 } from "@/components/summary/ui/dialog"
 import { GameReport } from "@/components/summary/game-report"
+import { LiveGameView } from "@/components/summary/live-game-view"
 import { TeamsManager } from "@/components/summary/teams-manager"
 import { CompetitionsManager } from "@/components/summary/competitions-manager"
 import {
@@ -896,8 +897,10 @@ export default function SummaryApp() {
 
   return (
     <>
-      {/* Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm/50 backdrop-blur-xl bg-white/80">
+      {/* Header (a tela de jogo ao vivo tem o próprio cabeçalho) */}
+      <header
+        className={`bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm/50 backdrop-blur-xl bg-white/80 ${gameStarted ? "hidden" : ""}`}
+      >
         <div className="max-w-7xl mx-auto px-4 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -966,7 +969,7 @@ export default function SummaryApp() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-8">
+      <main className={gameStarted ? "" : "container mx-auto px-4 py-8"}>
         {showHistory ? (
           <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex items-center justify-between">
@@ -1316,464 +1319,24 @@ export default function SummaryApp() {
             </div>
           </div>
         ) : gameStarted ? (
-          <div className="grid grid-cols-1 lg:grid-cols-[350px_1fr_350px] gap-6 max-w-[1800px] mx-auto p-4 h-[calc(100vh-100px)] items-center">
-            {/* Left Column: Team B Controls (Top Team) */}
-            <div className="space-y-4 order-2 lg:order-1 h-full flex flex-col justify-center">
-              <Card className="border-0 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)] bg-white overflow-hidden relative transform hover:-translate-y-1 transition-transform duration-300">
-                <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-orange-500 to-orange-600" />
-                <CardContent className="p-6 flex flex-col items-center justify-center relative gap-4">
-                  <div className="absolute top-4 left-4">
-                    {teamB.serving && (
-                      <Badge className="bg-orange-500 hover:bg-orange-600 text-white border-0 shadow-lg shadow-orange-500/30 animate-pulse">
-                        SAQUE
-                      </Badge>
-                    )}
-                  </div>
-                  <h2 className="text-2xl font-bold text-slate-500 mb-1 truncate max-w-full px-2">{teamB.name}</h2>
-                  <div className="text-8xl font-black text-slate-900 tracking-tighter tabular-nums drop-shadow-sm">
-                    {teamB.score}
-                  </div>
-
-                  {teamB.activeLibero && (
-                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2 w-full">
-                      <ShieldCheck className="size-4 text-red-600" />
-                      <div className="flex-1">
-                        <div className="text-xs font-bold text-red-900">LÍBERO</div>
-                        <div className="text-sm font-bold text-red-700">
-                          #{teamB.activeLibero.number} {teamB.activeLibero.name}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Score Controls */}
-                  <div className="flex gap-4 w-full justify-center">
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      className="size-12 rounded-xl border-slate-200 hover:border-orange-200 hover:bg-orange-50 text-slate-600 hover:text-orange-600 transition-colors bg-transparent"
-                      onClick={() => removePoint("B")}
-                    >
-                      <Minus className="size-6" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      className="size-12 rounded-xl bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50 transition-all hover:-translate-y-0.5"
-                      onClick={() => addPoint("B")}
-                    >
-                      <Plus className="size-8" />
-                    </Button>
-                  </div>
-
-                  <div className="w-full h-px bg-slate-100 my-2" />
-
-                  {/* Technical Timeouts */}
-                  <div className="w-full">
-                    <Button
-                      variant="outline"
-                      className="w-full h-12 text-sm font-bold border-slate-200 hover:bg-slate-50 hover:text-slate-900 shadow-sm bg-transparent flex justify-between items-center px-4"
-                      onClick={() => addTimeout("B")}
-                      disabled={teamB.timeouts >= 2}
-                    >
-                      <span className="flex items-center gap-2">
-                        <Clock className="size-4 text-orange-500" />
-                        Tempo Técnico
-                      </span>
-                      <div className="flex gap-1">
-                        <div
-                          className={`size-3 rounded-full ${teamB.timeouts >= 1 ? "bg-orange-500" : "bg-slate-200"}`}
-                        />
-                        <div
-                          className={`size-3 rounded-full ${teamB.timeouts >= 2 ? "bg-orange-500" : "bg-slate-200"}`}
-                        />
-                      </div>
-                    </Button>
-                  </div>
-
-                  {/* Penalties */}
-                  <div className="grid grid-cols-2 gap-2 w-full">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-yellow-400 text-yellow-600 hover:bg-yellow-50 bg-transparent h-10"
-                      onClick={() => addPenalty("B", "yellow")}
-                      title="Cartão Amarelo"
-                    >
-                      <Square className="size-4 fill-yellow-400 mr-2" /> CA
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-red-400 text-red-600 hover:bg-red-50 bg-transparent h-10"
-                      onClick={() => addPenalty("B", "red")}
-                      title="Cartão Vermelho"
-                    >
-                      <Square className="size-4 fill-red-500 mr-2" /> CV
-                    </Button>
-                  </div>
-
-                  {/* CHANGE: Corrigido erro de sintaxe na renderização condicional dos jogadores reservas */}
-                  <div className="w-full h-px bg-slate-100 my-2" />
-
-                  <div className="w-full space-y-2">
-                    <div className="text-xs font-bold text-slate-700 uppercase tracking-wider">Substituições</div>
-                    <div className="space-y-1 max-h-32 overflow-y-auto">
-                      {teamB.players
-                        .filter((p) => p.name && p.number && !teamB.formation.includes(p) && !p.isLibero)
-                        .map((benchPlayer) => (
-                          <div key={benchPlayer.number} className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className={`flex-1 justify-start text-xs h-8 border-slate-200 bg-transparent ${
-                                selectedPlayerForSub?.team === "B"
-                                  ? "border-orange-400 bg-orange-50 text-orange-700 hover:bg-orange-100"
-                                  : "hover:bg-orange-50 hover:border-orange-300"
-                              }`}
-                              onClick={() => handleBenchPlayerClick("B", benchPlayer)} // Updated click handler
-                            >
-                              <UserPlus className="size-3 mr-1" />
-                              {selectedPlayerForSub?.team === "B" ? "Trocar com " : ""}#{benchPlayer.number}{" "}
-                              {benchPlayer.name}
-                            </Button>
-                          </div>
-                        ))}
-                      {teamB.players.filter((p) => p.name && p.number && !teamB.formation.includes(p) && !p.isLibero)
-                        .length === 0 && (
-                        <div className="text-xs text-slate-400 text-center py-2">Nenhum reserva disponível</div>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Sets Won Display */}
-              <Card className="p-4 flex justify-between items-center bg-white border-slate-100 shadow-sm">
-                <span className="font-bold text-slate-500 uppercase text-sm">Sets Vencidos</span>
-                <span className="text-3xl font-black text-orange-600">{teamB.sets}</span>
-              </Card>
-            </div>
-
-            {/* Center Column: Court & Game Info */}
-            <div className="space-y-4 order-1 lg:order-2 h-full flex flex-col">
-              {/* Game Info Header */}
-              <Card className="border border-orange-200 shadow-lg bg-white p-4 relative overflow-hidden shrink-0">
-                <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-orange-500 to-orange-600" />
-                <div className="relative z-10 flex justify-between items-center px-4">
-                  <div className="text-center">
-                    <div className="text-[10px] font-bold text-orange-600 uppercase tracking-widest">SET ATUAL</div>
-                    <div className="text-4xl font-black tracking-tighter text-slate-900">{currentSet}</div>
-                  </div>
-                  <div className="h-10 w-px bg-slate-200" />
-                  <div className="text-center">
-                    <div className="text-[10px] font-bold text-orange-600 uppercase tracking-widest">FORMATO</div>
-                    <div className="text-xl font-bold text-slate-900">Melhor de {maxSets}</div>
-                  </div>
-                  <div className="h-10 w-px bg-slate-200" />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowManualEndSetDialog(true)} // Open manual end set dialog
-                    className="text-slate-600 hover:text-orange-700 hover:bg-orange-50"
-                  >
-                    Encerrar Set
-                  </Button>
-                </div>
-              </Card>
-
-              {/* 3D Court Visualization - Expanded to fill available space */}
-              <div className="relative perspective-[1200px] group flex-1 min-h-0">
-                <div
-                  className="relative w-full h-full bg-white rounded-xl shadow-2xl border-8 border-white transform-style-3d rotate-x-12 transition-transform duration-700 ease-out group-hover:rotate-x-0"
-                  style={{ transformStyle: "preserve-3d" }}
-                >
-                  {/* Court Floor Texture/Gradient */}
-                  <div className="absolute inset-0 bg-gradient-to-b from-orange-50 via-orange-100/50 to-blue-50 rounded-lg overflow-hidden">
-                    <div
-                      className="absolute inset-0 opacity-10"
-                      style={{
-                        backgroundImage: "radial-gradient(#64748b 1px, transparent 1px)",
-                        backgroundSize: "20px 20px",
-                      }}
-                    ></div>
-                  </div>
-
-                  {/* Court Lines */}
-                  <div className="absolute inset-4 border-4 border-slate-800/80 shadow-sm">
-                    <div className="absolute top-1/2 left-0 right-0 h-1 bg-slate-800/80 shadow-sm" />
-                    <div className="absolute top-[calc(50%-16.6%)] left-0 right-0 h-0.5 bg-slate-400/60 border-t border-dashed border-slate-800/60" />
-                    <div className="absolute bottom-[calc(50%-16.6%)] left-0 right-0 h-0.5 bg-slate-400/60 border-t border-dashed border-slate-800/60" />
-                  </div>
-
-                  {/* Net (Visual Only) */}
-                  <div className="absolute top-1/2 left-0 right-0 h-4 -mt-2 bg-slate-900/10 backdrop-blur-sm z-0 transform translate-z-10" />
-
-                  {/* Team B (Top) Players */}
-                  <div className="absolute inset-0 top-0 h-1/2">
-                    {POSITION_COORDS.map((pos) => {
-                      const y = 100 - Number.parseInt(pos.y) + "%"
-                      const x = 100 - Number.parseInt(pos.x) + "%"
-                      const player = teamB.formation[pos.id - 1]
-                      const isSelected = selectedPlayerForSub?.team === "B" && selectedPlayerForSub?.player === player
-
-                      return (
-                        <div
-                          key={`B-${pos.id}`}
-                          className="absolute transform -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ease-in-out cursor-pointer"
-                          style={{ left: x, top: y }}
-                          onClick={() => player && handlePlayerClick("B", player)}
-                        >
-                          {player ? (
-                            <div className="relative flex flex-col items-center">
-                              <div
-                                className={`
-                                size-14 lg:size-16 xl:size-20 rounded-full flex items-center justify-center
-                                bg-gradient-to-br from-orange-400 to-orange-600
-                                text-white font-black text-xl lg:text-2xl xl:text-3xl shadow-[0_10px_20px_-5px_rgba(234,88,12,0.5)]
-                                border-4 ${isSelected ? "border-yellow-400 ring-4 ring-yellow-400/50 scale-110" : "border-white ring-2 ring-slate-200"}
-                                transform transition-transform duration-300 hover:scale-110
-                                ${player.isLibero ? "from-red-500 to-red-600" : ""}
-                              `}
-                              >
-                                {player.number}
-                                {player.isCaptain && (
-                                  <div className="absolute -top-1 bg-yellow-400 text-yellow-900 text-xs px-2 py-0.5 rounded-full font-bold shadow-sm border border-white">
-                                    C
-                                  </div>
-                                )}
-                              </div>
-                              <div className="mt-1 bg-slate-800/90 text-white text-xs lg:text-sm font-bold px-2 py-0.5 rounded shadow-md whitespace-nowrap max-w-[80px] lg:max-w-[100px] truncate text-center">
-                                {player.name.split(" ")[0]}
-                              </div>
-                              <div className="absolute -right-5 top-1/3 text-[10px] font-bold text-slate-500 bg-white/80 px-1 rounded">
-                                P{pos.id}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="size-14 lg:size-16 xl:size-20 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center bg-slate-50/50">
-                              <span className="text-sm font-bold text-slate-400">P{pos.id}</span>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-
-                  {/* Team A (Bottom) Players */}
-                  <div className="absolute inset-0 z-10" style={{ top: "50%" }}>
-                    {POSITION_COORDS.map((pos) => {
-                      const player = teamA.formation[pos.id - 1]
-                      const isSelected = selectedPlayerForSub?.team === "A" && selectedPlayerForSub?.player === player
-
-                      return (
-                        <div
-                          key={`A-${pos.id}`}
-                          className="absolute transform -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ease-in-out cursor-pointer z-20"
-                          style={{ left: pos.x, top: pos.y }}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            if (player) handlePlayerClick("A", player)
-                          }}
-                        >
-                          {player ? (
-                            <div className="relative flex flex-col items-center">
-                              <div
-                                className={`
-                                size-14 lg:size-16 xl:size-20 rounded-full flex items-center justify-center
-                                bg-gradient-to-br from-blue-500 to-blue-700
-                                text-white font-black text-xl lg:text-2xl xl:text-3xl shadow-[0_10px_20px_-5px_rgba(37,99,235,0.5)]
-                                border-4 ${isSelected ? "border-yellow-400 ring-4 ring-yellow-400/50 scale-110" : "border-white ring-2 ring-slate-200"}
-                                transform transition-transform duration-300 hover:scale-110
-                                ${player.isLibero ? "from-red-500 to-red-600" : ""}
-                              `}
-                              >
-                                {player.number}
-                                {player.isCaptain && (
-                                  <div className="absolute -top-1 bg-yellow-400 text-yellow-900 text-xs px-2 py-0.5 rounded-full font-bold shadow-sm border border-white">
-                                    C
-                                  </div>
-                                )}
-                              </div>
-                              <div className="mt-1 bg-slate-800/90 text-white text-xs lg:text-sm font-bold px-2 py-0.5 rounded shadow-md whitespace-nowrap max-w-[80px] lg:max-w-[100px] truncate text-center">
-                                {player.name.split(" ")[0]}
-                              </div>
-                              <div className="absolute -right-5 top-1/3 text-[10px] font-bold text-slate-500 bg-white/80 px-1 rounded">
-                                P{pos.id}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="size-14 lg:size-16 xl:size-20 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center bg-slate-50/50">
-                              <span className="text-sm font-bold text-slate-400">P{pos.id}</span>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating Action Buttons on Court */}
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-2 z-30">
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  className="rounded-full shadow-lg bg-white/90 backdrop-blur hover:bg-white"
-                  onClick={() => rotateTeam("B")}
-                  title="Rodar Equipe B"
-                >
-                  <RotateCw className="size-4 text-orange-600" />
-                </Button>
-                <div className="h-4" /> {/* Spacer for net */}
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  className="rounded-full shadow-lg bg-white/90 backdrop-blur hover:bg-white"
-                  onClick={() => rotateTeam("A")}
-                  title="Rodar Equipe A"
-                >
-                  <RotateCw className="size-4 text-blue-600" />
-                </Button>
-              </div>
-            </div>
-
-            {/* Right Column: Team A Controls (Bottom Team) */}
-            <div className="space-y-4 order-3 lg:order-3 h-full flex flex-col justify-center">
-              <Card className="border-0 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)] bg-white overflow-hidden relative transform hover:-translate-y-1 transition-transform duration-300">
-                <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-blue-500 to-blue-600" />
-                <CardContent className="p-6 flex flex-col items-center justify-center relative gap-4">
-                  <div className="absolute top-4 left-4">
-                    {teamA.serving && (
-                      <Badge className="bg-blue-500 hover:bg-blue-600 text-white border-0 shadow-lg shadow-blue-500/30 animate-pulse">
-                        SAQUE
-                      </Badge>
-                    )}
-                  </div>
-                  <h2 className="text-2xl font-bold text-slate-500 mb-1 truncate max-w-full px-2">{teamA.name}</h2>
-                  <div className="text-8xl font-black text-slate-900 tracking-tighter tabular-nums drop-shadow-sm">
-                    {teamA.score}
-                  </div>
-
-                  {teamA.activeLibero && (
-                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2 w-full">
-                      <ShieldCheck className="size-4 text-red-600" />
-                      <div className="flex-1">
-                        <div className="text-xs font-bold text-red-900">LÍBERO</div>
-                        <div className="text-sm font-bold text-red-700">
-                          #{teamA.activeLibero.number} {teamA.activeLibero.name}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Score Controls */}
-                  <div className="flex gap-4 w-full justify-center">
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      className="size-12 rounded-xl border-slate-200 hover:border-blue-200 hover:bg-blue-50 text-slate-600 hover:text-blue-600 transition-colors bg-transparent"
-                      onClick={() => removePoint("A")}
-                    >
-                      <Minus className="size-6" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      className="size-12 rounded-xl bg-blue-500 hover:bg-blue-600 text-white shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 transition-all hover:-translate-y-0.5"
-                      onClick={() => addPoint("A")}
-                    >
-                      <Plus className="size-8" />
-                    </Button>
-                  </div>
-
-                  <div className="w-full h-px bg-slate-100 my-2" />
-
-                  {/* Technical Timeouts */}
-                  <div className="w-full">
-                    <Button
-                      variant="outline"
-                      className="w-full h-12 text-sm font-bold border-slate-200 hover:bg-slate-50 hover:text-slate-900 shadow-sm bg-transparent flex justify-between items-center px-4"
-                      onClick={() => addTimeout("A")}
-                      disabled={teamA.timeouts >= 2}
-                    >
-                      <span className="flex items-center gap-2">
-                        <Clock className="size-4 text-blue-500" />
-                        Tempo Técnico
-                      </span>
-                      <div className="flex gap-1">
-                        <div
-                          className={`size-3 rounded-full ${teamA.timeouts >= 1 ? "bg-blue-500" : "bg-slate-200"}`}
-                        />
-                        <div
-                          className={`size-3 rounded-full ${teamA.timeouts >= 2 ? "bg-blue-500" : "bg-slate-200"}`}
-                        />
-                      </div>
-                    </Button>
-                  </div>
-
-                  {/* Penalties */}
-                  <div className="grid grid-cols-2 gap-2 w-full">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-yellow-400 text-yellow-600 hover:bg-yellow-50 bg-transparent h-10"
-                      onClick={() => addPenalty("A", "yellow")}
-                      title="Cartão Amarelo"
-                    >
-                      <Square className="size-4 fill-yellow-400 mr-2" /> CA
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-red-400 text-red-600 hover:bg-red-50 bg-transparent h-10"
-                      onClick={() => addPenalty("A", "red")}
-                      title="Cartão Vermelho"
-                    >
-                      <Square className="size-4 fill-red-500 mr-2" /> CV
-                    </Button>
-                  </div>
-
-                  {/* Substitutions */}
-                  <div className="w-full h-px bg-slate-100 my-2" />
-
-                  <div className="w-full space-y-2">
-                    <div className="text-xs font-bold text-slate-700 uppercase tracking-wider">Substituições</div>
-                    <div className="space-y-1 max-h-32 overflow-y-auto">
-                      {teamA.players
-                        .filter((p) => p.name && p.number && !teamA.formation.includes(p) && !p.isLibero)
-                        .map((benchPlayer) => (
-                          <div key={benchPlayer.number} className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className={`flex-1 justify-start text-xs h-8 border-slate-200 bg-transparent ${
-                                selectedPlayerForSub?.team === "A"
-                                  ? "border-blue-400 bg-blue-50 text-blue-700 hover:bg-blue-100"
-                                  : "hover:bg-blue-50 hover:border-blue-300"
-                              }`}
-                              onClick={() => handleBenchPlayerClick("A", benchPlayer)} // Updated click handler
-                            >
-                              <UserPlus className="size-3 mr-1" />
-                              {selectedPlayerForSub?.team === "A" ? "Trocar com " : ""}#{benchPlayer.number}{" "}
-                              {benchPlayer.name}
-                            </Button>
-                          </div>
-                        ))}
-                      {teamA.players.filter((p) => p.name && p.number && !teamA.formation.includes(p) && !p.isLibero)
-                        .length === 0 && (
-                        <div className="text-xs text-slate-400 text-center py-2">Nenhum reserva disponível</div>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Sets Won Display */}
-              <Card className="p-4 flex justify-between items-center bg-white border-slate-100 shadow-sm">
-                <span className="font-bold text-slate-500 uppercase text-sm">Sets Vencidos</span>
-                <span className="text-3xl font-black text-blue-600">{teamA.sets}</span>
-              </Card>
-            </div>
-          </div>
+          <LiveGameView
+            teamA={teamA}
+            teamB={teamB}
+            championshipName={championshipName}
+            currentSet={currentSet}
+            maxSets={maxSets}
+            selectedPlayerForSub={selectedPlayerForSub}
+            onPlayerClick={handlePlayerClick}
+            onBenchClick={handleBenchPlayerClick}
+            onAddPoint={addPoint}
+            onRemovePoint={removePoint}
+            onAddTimeout={addTimeout}
+            onAddPenalty={addPenalty}
+            onRotate={rotateTeam}
+            onShowReport={() => setShowReport(true)}
+            onEndSet={() => setShowManualEndSetDialog(true)}
+            onEndGame={endGame}
+          />
         ) : null}
 
         {/* Game Report Modal */}
