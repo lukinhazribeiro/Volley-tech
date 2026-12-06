@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Hand, Shield, Target, Users, Volleyball } from "lucide-react"
+import { Hand, Shield, Target, Undo2, Users, Volleyball } from "lucide-react"
 import type { TeamConfig } from "@/lib/video-scout/match"
 import { effectiveFormation, rotateTeamClockwise } from "@/lib/video-scout/match"
 import type { Posicao } from "@/lib/video-scout/types"
@@ -24,10 +24,13 @@ const choices: Array<{ skill: Skill; label: string; icon: typeof Volleyball; res
 const rivalSkills: Array<[Skill, string]> = [["saque", "Saque"], ["ataque", "Ataque"]]
 const rivalResults: Array<[string, string]> = [["ponto", "Ponto"], ["erro", "Erro"]]
 
-type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void }
+type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void; onUndo: () => Promise<void> }
+
+const skillLabels: Record<string, string> = { ...Object.fromEntries(choices.map(c => [c.skill, c.label])), adversario: "Adversário" }
+const resultLabels: Record<string, string> = { certo: "Certo", ponto: "Ponto", erro: "Erro", AT: "Defesa de ataque", CO: "Cobertura", VL: "Volume" }
 
 // Modo simples: registra a equipe observada por fundamento e resultado, sem escolher atleta, e o saque, o ataque, os pontos e os erros do adversário. A quadra mostra o rodízio só para referência visual.
-export function SimpleCollector({ match, records, setNumber, save, rotate, busy, initialServer, onInitialServerChange }: Props) {
+export function SimpleCollector({ match, records, setNumber, save, rotate, busy, initialServer, onInitialServerChange, onUndo }: Props) {
   const [editing, setEditing] = useState<{ side: Side; team: TeamConfig } | null>(null)
   const [mySide, setMySide] = useState<Side>("A")
   const [rivalSkill, setRivalSkill] = useState<Skill | null>(null)
@@ -37,6 +40,8 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
   const score = matchScore(records, setNumber, match.score_adjustments)
   const setActions = records.filter(r => r.collector === "action" && r.set_number === setNumber)
   const servingSide = currentServingSide(records, setNumber, initialServer)
+  const lastAction = setActions.at(-1)
+  const lastLabel = lastAction ? `${name(lastAction.side)} · ${skillLabels[lastAction.skill] ?? lastAction.skill} · ${lastAction.result ? (resultLabels[lastAction.result] ?? lastAction.result) : "sem resultado"}` : "nenhum registro neste set"
 
   async function record(skill: Skill, side: Side, result: string) {
     const last = setActions.at(-1)
@@ -70,6 +75,10 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
     <div className="flex flex-wrap items-center gap-4">
       <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">Equipe observada<select className="field w-auto" value={mySide} onChange={e => setMySide(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select></label>
       {!setActions.some(r => r.skill === "saque" || r.result === "ponto" || r.result === "erro") && <label className="flex flex-wrap items-center gap-2 text-sm">Equipe que começa sacando<select className="field w-auto" value={initialServer} onChange={e => onInitialServerChange(e.target.value as Side)}><option value="A">{match.team_a_name}</option><option value="B">{match.team_b_name}</option></select></label>}
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-current/20 p-3" role="group" aria-label="Correção do último registro">
+      <p className="text-sm" aria-live="polite"><span className="muted">Último registro: </span><strong>{lastLabel}</strong></p>
+      <button type="button" className="button flex items-center gap-2" disabled={busy || !lastAction} title="Remove o último registro deste set (erro de toque ou ponto devolvido pelo juiz)" onClick={() => void onUndo()}><Undo2 size={18} aria-hidden="true" />Desfazer último registro</button>
     </div>
     <div className="obs-action-rows">
       {choices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label}</strong></div><div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy} onClick={() => void record(row.skill, mySide, value)}>{label}</button>)}</div></div>)}
