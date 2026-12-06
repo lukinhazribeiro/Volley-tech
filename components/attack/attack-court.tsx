@@ -6,6 +6,7 @@ import { COURT_ORANGE, CourtArrow, CourtChip, CourtPill, PerspectiveCourt, ZONE_
 export interface AttackCourtLine {
   attackType: string
   percentage: number
+  color?: string
   line: { startX: number; startY: number; endX: number; endY: number }
 }
 
@@ -28,7 +29,7 @@ export function AttackCourt({ lines }: { lines: AttackCourtLine[] }) {
         {(glow) => (
           <>
             {lines.map((l, i) => {
-              const color = attackLineColors[l.attackType as keyof typeof attackLineColors] ?? COURT_ORANGE
+              const color = l.color ?? attackLineColors[l.attackType as keyof typeof attackLineColors] ?? COURT_ORANGE
               const [x1, y1] = toCourt(l.line.startX, 25)
               const [x2, y2] = toCourt(l.line.endX, l.line.endY)
               const midX = (x1 + x2) / 2

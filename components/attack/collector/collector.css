@@ -234,6 +234,29 @@
   outline-offset: 2px;
 }
 
+.atk-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  border: 1px solid rgba(47, 123, 255, 0.55);
+  border-radius: 999px;
+  background: rgba(8, 20, 48, 0.9);
+  padding: 0.5rem 0.8rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.atk-select select {
+  min-width: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--atk-text);
+  font: inherit;
+  cursor: pointer;
+}
+.atk-select select option { color: #0b1b33; }
+.atk-select:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+
 .atk-scoreboard {
   border: 3px solid #ff9a1a;
   border-radius: 1.4rem;

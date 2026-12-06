@@ -16,7 +16,8 @@ import {
 } from "@/lib/attack/volley-stats"
 import { exportToPDF } from "@/lib/attack/export-pdf"
 import { LastPlaysPanel } from "@/components/attack/last-plays-panel"
-import { HistoryView, SessionStatsView, TeamStatsView } from "@/components/attack/collector/session-views"
+import { HistoryView, SessionStatsView } from "@/components/attack/collector/session-views"
+import { TeamAnalysis } from "@/components/attack/collector/team-analysis"
 import {
   BackButton,
   CollectorHeader,
@@ -233,7 +234,11 @@ export default function RegisterPlays({ onBack }: { onBack?: () => void }) {
 
   return (
     <div className="atk">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pb-24 pt-4">
+      <div
+        className={`mx-auto flex flex-col gap-4 px-4 pb-24 pt-4 ${
+          mainTab !== "collector" && viewMode === "collector" && !selectedSessionForStats ? "max-w-5xl" : "max-w-3xl"
+        }`}
+      >
         <CollectorHeader actions={menuActions} />
 
         <div>
@@ -469,15 +474,15 @@ export default function RegisterPlays({ onBack }: { onBack?: () => void }) {
             )}
           </>
         ) : (
-          <div className="rounded-2xl bg-white p-1 text-slate-900">
-            <TeamStatsView
-              team={mainTab === "teamA" ? "A" : "B"}
-              currentSessionPlays={currentSessionPlays}
-              teamNames={teamNames}
-              settersA={settersA}
-              settersB={settersB}
-            />
-          </div>
+          <TeamAnalysis
+            key={mainTab}
+            team={mainTab === "teamA" ? "A" : "B"}
+            onTeamChange={(team) => setMainTab(team === "A" ? "teamA" : "teamB")}
+            plays={currentSessionPlays}
+            teamNames={teamNames}
+            settersA={settersA}
+            settersB={settersB}
+          />
         )}
       </div>
     </div>
