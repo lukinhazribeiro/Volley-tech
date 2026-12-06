@@ -1,15 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
+import { useMemo } from "react"
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { TrendingUp } from "lucide-react"
 import {
   type Play,
   type Team,
@@ -18,40 +11,30 @@ import {
   attackTypeLabels,
   noSetReasonLabels,
   getScoringTeam,
+  getSetScore,
+  playSet,
 } from "@/lib/attack/volley-stats"
 
-const TEAM_COLORS: Record<
-  Team,
-  { stroke: string; fill: string; glow: string; soft: string; text: string; chip: string }
-> = {
-  A: {
-    stroke: "#22d3ee",
-    fill: "#06b6d4",
-    glow: "#22d3ee",
-    soft: "bg-cyan-50",
-    text: "text-cyan-700",
-    chip: "bg-cyan-500",
-  },
-  B: {
-    stroke: "#fb923c",
-    fill: "#f97316",
-    glow: "#fb923c",
-    soft: "bg-orange-50",
-    text: "text-orange-700",
-    chip: "bg-orange-500",
-  },
+const TEAM_COLOR: Record<Team, string> = { A: "#2f8bff", B: "#ff8a00" }
+
+type ResultKey = "ponto" | "certo" | "erro" | "bloqueado" | "rebote"
+
+const RESULT_STYLES: Record<ResultKey, { label: string; dot: string; pill: string }> = {
+  ponto: { label: "Ponto", dot: "#22c55e", pill: "border-green-400/60 text-green-300" },
+  certo: { label: "Certo", dot: "#3b82f6", pill: "border-sky-400/70 text-sky-300" },
+  erro: { label: "Erro", dot: "#ef4444", pill: "border-red-400/60 text-red-300" },
+  bloqueado: { label: "Bloqueado", dot: "#a855f7", pill: "border-purple-400/60 text-purple-300" },
+  rebote: { label: "Rebote", dot: "#14b8c8", pill: "border-teal-300/60 text-teal-200" },
 }
 
-const RESULT_STYLES: Record<string, { label: string; dot: string; text: string; bg: string }> = {
-  ponto: { label: "Ponto", dot: "bg-green-500", text: "text-green-700", bg: "bg-green-50" },
-  certo: { label: "Certo", dot: "bg-blue-500", text: "text-blue-700", bg: "bg-blue-50" },
-  erro: { label: "Erro", dot: "bg-red-500", text: "text-red-700", bg: "bg-red-50" },
-  bloqueado: { label: "Bloqueado", dot: "bg-orange-500", text: "text-orange-700", bg: "bg-orange-50" },
-}
-
-function playSummary(play: Play): string {
+export function playSummary(play: Play): string {
   if (play.status === "sem_sequencia") {
     return play.noSetReason ? noSetReasonLabels[play.noSetReason] : "Sem sequência"
+  }
+  if (play.origin) {
+    return [play.origin, play.direction ?? (play.attackType ? attackTypeLabels[play.attackType] : null)]
+      .filter(Boolean)
+      .join(" → ")
   }
   const parts: string[] = []
   if (play.position) parts.push(positionLabels[play.position])
@@ -59,213 +42,228 @@ function playSummary(play: Play): string {
   return parts.join(" → ") || "Levantamento"
 }
 
-function resultKey(play: Play): string {
+export function resultKey(play: Play): ResultKey {
   if (play.status === "sem_sequencia") {
-    if (play.noSetReason === "erro_levantamento") return "erro"
     if (play.noSetReason === "erro_saque_adversario") return "ponto"
+    if (play.noSetReason === "erro_levantamento" || play.noSetReason === "erro_passe") return "erro"
     return "certo"
   }
+  if (play.rebound) return "rebote"
   if (play.attackType === "bloqueado") return "bloqueado"
   return play.result ?? "certo"
+}
+
+interface ChartPoint {
+  index: number
+  diff: number
+  A: number
+  B: number
+  team: Team
+  summary: string
+  result: ResultKey
 }
 
 export function LastPlaysPanel({
   plays,
   teamNames,
+  setNumber = 1,
+  variant = "scores",
 }: {
+  /** Jogadas da mais recente para a mais antiga. */
   plays: Play[]
   teamNames: TeamNames
+  setNumber?: number
+  variant?: "legend" | "scores"
 }) {
-  // Equipes visíveis no gráfico (interativo)
-  const [visible, setVisible] = useState<Record<Team, boolean>>({ A: true, B: true })
+  const setPlays = useMemo(() => plays.filter((p) => playSet(p) === setNumber), [plays, setNumber])
 
-  const toggleTeam = (team: Team) =>
-    setVisible((v) => {
-      const next = { ...v, [team]: !v[team] }
-      // Garante ao menos uma equipe visível
-      if (!next.A && !next.B) return v
-      return next
-    })
-
-  // plays vem do mais recente para o mais antigo; usamos as últimas 14 em ordem cronológica
-  const recent = useMemo(() => [...plays].slice(0, 14).reverse(), [plays])
-
-  // Série de momentum: pontos acumulados por equipe ao longo das jogadas
-  const chartData = useMemo(() => {
-    let aPts = 0
-    let bPts = 0
-    return recent.map((play, index) => {
+  const chartData = useMemo<ChartPoint[]>(() => {
+    const chronological = [...setPlays].reverse()
+    let a = 0
+    let b = 0
+    const points = chronological.map((play, i) => {
       const scorer = getScoringTeam(play)
-      if (scorer === "A") aPts++
-      else if (scorer === "B") bPts++
+      if (scorer === "A") a++
+      else if (scorer === "B") b++
       return {
-        index: index + 1,
-        A: aPts,
-        B: bPts,
+        index: i + 1,
+        diff: a - b,
+        A: a,
+        B: b,
         team: play.team,
         summary: playSummary(play),
         result: resultKey(play),
       }
     })
-  }, [recent])
+    return points.slice(-24)
+  }, [setPlays])
 
-  const lastByTeam = (team: Team) => plays.filter((p) => p.team === team).slice(0, 5)
+  const score = getSetScore(plays, setNumber)
+  const lastByTeam = (team: Team) => setPlays.filter((p) => p.team === team).slice(0, 4)
 
-  const totalPoints = (team: Team) => plays.filter((p) => getScoringTeam(p) === team).length
+  const diffs = chartData.map((d) => d.diff)
+  const dataMax = Math.max(0, ...diffs)
+  const dataMin = Math.min(0, ...diffs)
+  const extent = Math.max(6, Math.ceil(Math.max(dataMax, -dataMin) / 2) * 2)
+  const step = extent > 12 ? 4 : 2
+  const ticks: number[] = []
+  for (let v = -extent; v <= extent; v += step) ticks.push(v)
 
-  if (plays.length === 0) {
-    return (
-      <div className="mt-6 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-8 text-center">
-        <p className="text-sm text-slate-500">As jogadas registradas aparecerão aqui em tempo real.</p>
-      </div>
-    )
-  }
+  const fillOffset = dataMax === dataMin ? 0.5 : dataMax / (dataMax - dataMin)
+  const lineMax = Math.max(...diffs, 0)
+  const lineMin = Math.min(...diffs, 0)
+  const strokeOffset = diffs.length === 0 || lineMax === lineMin ? 0.5 : lineMax / (lineMax - lineMin)
 
   return (
-    <div className="mt-6 rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-bold text-slate-800">Momentum das Jogadas</h3>
-          <p className="text-xs text-slate-500">Pontos acumulados nas últimas {recent.length} jogadas</p>
+    <section className="atk-panel p-4" aria-label="Momentum das jogadas">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <TrendingUp className="mt-0.5 size-7 shrink-0 text-[var(--atk-orange)]" aria-hidden="true" />
+          <div>
+            <h3 className="text-lg font-bold leading-tight text-balance">Momentum das Jogadas</h3>
+            <p className="text-xs text-[var(--atk-muted)] text-pretty">
+              {variant === "legend"
+                ? "Evolução do desempenho e dominância da partida"
+                : `Pontos acumulados nas últimas ${chartData.length} ${chartData.length === 1 ? "jogada" : "jogadas"}`}
+            </p>
+          </div>
         </div>
-        {/* Toggle interativo de equipes */}
-        <div className="flex gap-2">
-          {(["A", "B"] as Team[]).map((team) => {
-            const active = visible[team]
-            return (
-              <button
+
+        {variant === "legend" ? (
+          <div className="flex gap-2">
+            {(["A", "B"] as Team[]).map((team) => (
+              <span
                 key={team}
-                onClick={() => toggleTeam(team)}
-                className={`flex items-center gap-2 rounded-xl border-2 px-3 py-1.5 text-xs font-semibold transition-all ${
-                  active
-                    ? `${TEAM_COLORS[team].soft} ${TEAM_COLORS[team].text} border-current`
-                    : "border-slate-200 bg-white text-slate-400"
-                }`}
-                aria-pressed={active}
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold"
+                style={{ borderColor: TEAM_COLOR[team] }}
               >
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: active ? TEAM_COLORS[team].stroke : "#cbd5e1" }}
-                />
-                {teamNames[team]} · {totalPoints(team)} pts
-              </button>
-            )
-          })}
-        </div>
+                <span className="size-2.5 rounded-full" style={{ backgroundColor: TEAM_COLOR[team] }} />
+                {teamNames[team]}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-stretch gap-2 text-center">
+            <div className="rounded-xl border px-3 py-1" style={{ borderColor: TEAM_COLOR.A }}>
+              <p className="max-w-24 truncate text-[11px] font-semibold" style={{ color: TEAM_COLOR.A }}>
+                {teamNames.A}
+              </p>
+              <p className="text-xl font-extrabold leading-tight tabular-nums">
+                {score.A} <span className="text-xs font-bold">pts</span>
+              </p>
+            </div>
+            <div className="flex flex-col items-center justify-center">
+              <span className="text-[11px] font-bold tracking-wide">SET {setNumber}</span>
+              <span className="rounded-full border border-[var(--atk-muted)]/60 px-2 text-xs font-semibold tabular-nums">
+                {score.A} – {score.B}
+              </span>
+            </div>
+            <div className="rounded-xl border px-3 py-1" style={{ borderColor: TEAM_COLOR.B }}>
+              <p className="max-w-24 truncate text-[11px] font-semibold" style={{ color: TEAM_COLOR.B }}>
+                {teamNames.B}
+              </p>
+              <p className="text-xl font-extrabold leading-tight tabular-nums">
+                {score.B} <span className="text-xs font-bold">pts</span>
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Gráfico interativo de momentum - painel HUD futurista */}
-      <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-2 shadow-[0_0_30px_-8px_rgba(34,211,238,0.4)]">
-        {/* Brilho ambiente nos cantos */}
-        <div className="pointer-events-none absolute -left-10 -top-10 h-32 w-32 rounded-full bg-cyan-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-10 -right-10 h-32 w-32 rounded-full bg-orange-500/20 blur-3xl" />
-        {/* Cantos tech */}
-        <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l-2 border-t-2 border-cyan-400/60" />
-        <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r-2 border-t-2 border-cyan-400/60" />
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b-2 border-l-2 border-orange-400/60" />
-        <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b-2 border-r-2 border-orange-400/60" />
+      <div className="relative h-56 w-full rounded-xl border border-[rgba(47,123,255,0.45)] bg-[rgba(3,9,24,0.75)] p-2">
+        {chartData.length === 0 && (
+          <p className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6 text-center text-sm text-[var(--atk-muted)]">
+            As jogadas registradas aparecerão aqui em tempo real.
+          </p>
+        )}
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData} margin={{ top: 12, right: 12, left: -18, bottom: 0 }}>
+          <AreaChart data={chartData} margin={{ top: 14, right: 14, left: -8, bottom: 0 }}>
             <defs>
-              <linearGradient id="fillA" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={TEAM_COLORS.A.fill} stopOpacity={0.5} />
-                <stop offset="95%" stopColor={TEAM_COLORS.A.fill} stopOpacity={0.02} />
+              <linearGradient id="atkFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={TEAM_COLOR.A} stopOpacity={0.75} />
+                <stop offset={fillOffset} stopColor={TEAM_COLOR.A} stopOpacity={0.08} />
+                <stop offset={fillOffset} stopColor={TEAM_COLOR.B} stopOpacity={0.08} />
+                <stop offset="100%" stopColor={TEAM_COLOR.B} stopOpacity={0.7} />
               </linearGradient>
-              <linearGradient id="fillB" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={TEAM_COLORS.B.fill} stopOpacity={0.5} />
-                <stop offset="95%" stopColor={TEAM_COLORS.B.fill} stopOpacity={0.02} />
+              <linearGradient id="atkStroke" x1="0" y1="0" x2="0" y2="1">
+                <stop offset={strokeOffset} stopColor={TEAM_COLOR.A} />
+                <stop offset={strokeOffset} stopColor={TEAM_COLOR.B} />
               </linearGradient>
-              <filter id="glowA" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation="3.5" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-              <filter id="glowB" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation="3.5" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
             </defs>
-            <CartesianGrid strokeDasharray="2 6" stroke="#1e3a5f" strokeOpacity={0.7} />
-            <XAxis
-              dataKey="index"
-              tick={{ fontSize: 10, fill: "#64748b" }}
-              tickLine={false}
-              axisLine={{ stroke: "#1e3a5f" }}
-            />
+            <CartesianGrid strokeDasharray="4 5" stroke="#2d5fb8" strokeOpacity={0.45} vertical={false} />
+            <XAxis dataKey="index" hide />
             <YAxis
-              allowDecimals={false}
-              tick={{ fontSize: 10, fill: "#64748b" }}
+              domain={[-extent, extent]}
+              ticks={ticks}
+              tickFormatter={(v: number) => (v > 0 ? `+${v}` : `${v}`)}
+              tick={{ fontSize: 11, fill: "#dbe6ff", fontWeight: 700 }}
               tickLine={false}
-              axisLine={false}
-              width={28}
+              axisLine={{ stroke: "#dbe6ff", strokeOpacity: 0.6 }}
+              width={40}
             />
-            <Tooltip content={<MomentumTooltip teamNames={teamNames} />} cursor={{ stroke: "#475569", strokeWidth: 1 }} />
-            {visible.A && (
-              <Area
-                type="monotone"
-                dataKey="A"
-                stroke={TEAM_COLORS.A.stroke}
-                strokeWidth={3}
-                fill="url(#fillA)"
-                style={{ filter: "url(#glowA)" }}
-                dot={{ r: 2.5, fill: "#0f172a", stroke: TEAM_COLORS.A.stroke, strokeWidth: 2 }}
-                activeDot={{ r: 6, fill: TEAM_COLORS.A.stroke, stroke: "#0f172a", strokeWidth: 2 }}
-                isAnimationActive
-              />
-            )}
-            {visible.B && (
-              <Area
-                type="monotone"
-                dataKey="B"
-                stroke={TEAM_COLORS.B.stroke}
-                strokeWidth={3}
-                fill="url(#fillB)"
-                style={{ filter: "url(#glowB)" }}
-                dot={{ r: 2.5, fill: "#0f172a", stroke: TEAM_COLORS.B.stroke, strokeWidth: 2 }}
-                activeDot={{ r: 6, fill: TEAM_COLORS.B.stroke, stroke: "#0f172a", strokeWidth: 2 }}
-                isAnimationActive
-              />
-            )}
+            <ReferenceLine y={0} stroke="#eef3ff" strokeDasharray="5 4" strokeOpacity={0.85} />
+            <Tooltip
+              content={<MomentumTooltip teamNames={teamNames} />}
+              cursor={{ stroke: "#eef3ff", strokeWidth: 1.5 }}
+            />
+            <Area
+              type="monotone"
+              dataKey="diff"
+              baseValue={0}
+              stroke="url(#atkStroke)"
+              strokeWidth={2.5}
+              fill="url(#atkFill)"
+              dot={(props: { cx?: number; cy?: number; payload?: ChartPoint; index?: number }) => {
+                const { cx, cy, payload, index } = props
+                if (cx == null || cy == null || !payload) return <g key={index} />
+                return (
+                  <circle
+                    key={index}
+                    cx={cx}
+                    cy={cy}
+                    r={4.5}
+                    fill={TEAM_COLOR[payload.team]}
+                    stroke="#fff"
+                    strokeWidth={1.5}
+                  />
+                )
+              }}
+              activeDot={{ r: 7, fill: "#fff", stroke: TEAM_COLOR.B, strokeWidth: 3 }}
+              isAnimationActive={false}
+            />
           </AreaChart>
         </ResponsiveContainer>
       </div>
 
-      {/* Últimas jogadas por equipe */}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-2 gap-0">
         {(["A", "B"] as Team[]).map((team) => {
           const teamPlays = lastByTeam(team)
           return (
-            <div key={team} className="rounded-2xl border-2 border-slate-100 p-3">
+            <div key={team} className={`min-w-0 px-3 ${team === "A" ? "border-r border-[rgba(47,123,255,0.4)]" : ""}`}>
               <div className="mb-2 flex items-center gap-2">
                 <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs font-bold text-white ${TEAM_COLORS[team].chip}`}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold text-white"
+                  style={{ backgroundColor: TEAM_COLOR[team] }}
                 >
                   {team}
                 </span>
-                <span className="truncate text-sm font-semibold text-slate-700">{teamNames[team]}</span>
+                <span className="truncate text-base font-bold">{teamNames[team]}</span>
               </div>
               {teamPlays.length === 0 ? (
-                <p className="py-3 text-center text-xs text-slate-400">Sem jogadas ainda</p>
+                <p className="py-3 text-center text-sm italic text-[var(--atk-muted)]">Sem jogadas ainda</p>
               ) : (
-                <ul className="space-y-1.5">
+                <ul className="flex flex-col gap-1.5">
                   {teamPlays.map((play) => {
-                    const rk = resultKey(play)
-                    const style = RESULT_STYLES[rk]
+                    const style = RESULT_STYLES[resultKey(play)]
                     return (
-                      <li
-                        key={play.id}
-                        className={`flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 ${style.bg}`}
-                      >
+                      <li key={play.id} className="flex items-center justify-between gap-2">
                         <span className="flex min-w-0 items-center gap-2">
-                          <span className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`} />
-                          <span className="truncate text-xs text-slate-600">{playSummary(play)}</span>
+                          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: style.dot }} />
+                          <span className="truncate text-sm">{playSummary(play)}</span>
                         </span>
-                        <span className={`shrink-0 text-[11px] font-semibold ${style.text}`}>{style.label}</span>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${style.pill}`}>
+                          {style.label}
+                        </span>
                       </li>
                     )
                   })}
@@ -275,7 +273,7 @@ export function LastPlaysPanel({
           )
         })}
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -285,31 +283,29 @@ function MomentumTooltip({
   teamNames,
 }: {
   active?: boolean
-  payload?: Array<{ payload: { index: number; A: number; B: number; team: Team; summary: string; result: string } }>
+  payload?: Array<{ payload: ChartPoint }>
   teamNames: TeamNames
 }) {
   if (!active || !payload || payload.length === 0) return null
   const point = payload[0].payload
   const style = RESULT_STYLES[point.result]
   return (
-    <div className="rounded-xl border border-cyan-500/40 bg-slate-950/95 p-3 shadow-[0_0_20px_-4px_rgba(34,211,238,0.5)] backdrop-blur">
-      <div className="mb-1 flex items-center gap-2">
-        <span className={`h-2 w-2 rounded-full ${style?.dot ?? "bg-slate-400"}`} />
-        <span className="text-xs font-bold text-slate-100">
-          Jogada #{point.index} · {teamNames[point.team]}
-        </span>
-      </div>
-      <p className="mb-2 text-xs text-slate-400">
-        {point.summary} {style ? `(${style.label})` : ""}
+    <div className="rounded-xl border border-[rgba(47,123,255,0.8)] bg-[#050d22]/95 p-3 shadow-[0_0_20px_rgba(47,123,255,0.45)]">
+      <p className="mb-1 flex items-center gap-2 text-sm font-bold">
+        <span className="size-2.5 rounded-full" style={{ backgroundColor: TEAM_COLOR[point.team] }} />
+        Jogada #{point.index} – {teamNames[point.team]}
       </p>
-      <div className="flex gap-3 text-xs">
-        <span className="font-semibold text-cyan-400">
+      <p className="mb-2 text-xs text-[var(--atk-text)]">
+        {point.summary} ({style.label})
+      </p>
+      <p className="flex gap-3 text-xs font-bold">
+        <span style={{ color: "#4ee0ff" }}>
           {teamNames.A}: {point.A}
         </span>
-        <span className="font-semibold text-orange-400">
+        <span style={{ color: TEAM_COLOR.B }}>
           {teamNames.B}: {point.B}
         </span>
-      </div>
+      </p>
     </div>
   )
 }

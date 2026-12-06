@@ -13,16 +13,7 @@ export default function AttackApp() {
   const [activeView, setActiveView] = useState<"home" | "register" | "dashboard" | "performance">("home")
 
   if (activeView === "register") {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8">
-          <Button variant="outline" onClick={() => setActiveView("home")} className="mb-6">
-            ← Voltar
-          </Button>
-          <RegisterPlays />
-        </div>
-      </div>
-    )
+    return <RegisterPlays onBack={() => setActiveView("home")} />
   }
 
   if (activeView === "dashboard") {

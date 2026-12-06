@@ -1,6 +1,8 @@
+import { attackDirection, type AttackDirection } from "@/lib/observe-volleyball/attack-directions"
+
 export type Team = "A" | "B"
 export type PlayStatus = "levantamento" | "sem_sequencia"
-export type SetPosition = "ponta" | "meio" | "oposto" | "pipe" | "fundo1" | "segunda"
+export type SetPosition = "ponta" | "meio" | "oposto" | "pipe" | "fundo1" | "fundo5" | "segunda"
 export type AttackType =
   | "diagonal_maior"
   | "diagonal_menor"
@@ -10,8 +12,12 @@ export type AttackType =
   | "pingo"
   | "ataque_5"
   | "ataque_1"
+  | "reto"
+  | "bola_gratis"
+  | "bola_segunda"
 export type ResultType = "ponto" | "certo" | "erro"
-export type NoSetReason = "erro_levantamento" | "erro_saque_adversario"
+export type NoSetReason = "erro_levantamento" | "erro_saque_adversario" | "erro_passe"
+export type AttackOrigin = "P1" | "P2" | "P3" | "P4" | "P5" | "P6"
 
 export interface Play {
   id: number
@@ -23,11 +29,90 @@ export interface Play {
   noSetReason?: NoSetReason
   timestamp: Date | string
   setter?: number
+  /** Origem do ataque (P1 a P6) no coletor rápido. */
+  origin?: AttackOrigin
+  /** Zona de destino do ataque (1 a 9). */
+  destination?: number
+  /** Direção do ataque pelas regras do Observe Volleyball (ex.: Diagonal longa). */
+  direction?: string
+  /** Bloqueio que voltou: o ataque seguinte é registrado logo em seguida. */
+  rebound?: boolean
+  /** Set em que a jogada foi registrada (1 quando ausente). */
+  set?: number
 }
 
 export const noSetReasonLabels: Record<NoSetReason, string> = {
   erro_levantamento: "Erro de levantamento",
   erro_saque_adversario: "Erro de saque adversário",
+  erro_passe: "Erro de passe",
+}
+
+export function playSet(play: Play): number {
+  return play.set ?? 1
+}
+
+export function getSetScore(plays: Play[], set: number): Record<Team, number> {
+  const score: Record<Team, number> = { A: 0, B: 0 }
+  for (const play of plays) {
+    if (playSet(play) !== set) continue
+    const scorer = getScoringTeam(play)
+    if (scorer) score[scorer]++
+  }
+  return score
+}
+
+export const attackOrigins = {
+  front: ["P4", "P3", "P2"],
+  back: ["P5", "P6", "P1"],
+} as const
+
+/** Zonas de destino na mesma orientação da imagem de referência (rede no topo). */
+export const destinationGrid = [4, 3, 2, 7, 8, 9, 5, 6, 1] as const
+
+const originToPosition: Record<AttackOrigin, SetPosition> = {
+  P4: "ponta",
+  P3: "meio",
+  P2: "oposto",
+  P6: "pipe",
+  P1: "fundo1",
+  P5: "fundo5",
+}
+
+const directionToAttackType: Record<AttackDirection, AttackType> = {
+  "Diagonal longa": "diagonal_maior",
+  "Diagonal média": "diagonal_maior",
+  "Diagonal curta": "diagonal_menor",
+  "Pingo cruzado": "pingo",
+  "Pingo centralizado": "pingo",
+  "Pingo paralelo": "pingo",
+  Paragonal: "paragonal",
+  Reto: "reto",
+}
+
+export interface AttackClassification {
+  position: SetPosition
+  attackType: AttackType
+  /** Nome exibido da direção ou do tipo especial de bola. */
+  label: string
+}
+
+/**
+ * Classifica o ataque a partir da origem e do destino.
+ * Regras do coletor 2 do Observe Volleyball, acrescidas de:
+ * - origem P5 com destino P6 = bola de graça;
+ * - origem P5 com destino P2 = bola de segunda.
+ */
+export function classifyAttack(origin: AttackOrigin, destination: number): AttackClassification {
+  const position = originToPosition[origin]
+  if (origin === "P5" && destination === 6) {
+    return { position, attackType: "bola_gratis", label: "Bola de graça" }
+  }
+  if (origin === "P5" && destination === 2) {
+    return { position: "segunda", attackType: "bola_segunda", label: "Bola de segunda" }
+  }
+  const direction = attackDirection(origin, destination)
+  if (!direction) return { position, attackType: "paralela", label: "Paralela" }
+  return { position, attackType: directionToAttackType[direction], label: direction }
 }
 
 /**
@@ -41,7 +126,7 @@ export const noSetReasonLabels: Record<NoSetReason, string> = {
 export function getScoringTeam(play: Play): Team | null {
   const opponent: Team = play.team === "A" ? "B" : "A"
   if (play.status === "sem_sequencia") {
-    if (play.noSetReason === "erro_levantamento") return opponent
+    if (play.noSetReason === "erro_levantamento" || play.noSetReason === "erro_passe") return opponent
     if (play.noSetReason === "erro_saque_adversario") return play.team
     return null
   }
@@ -78,6 +163,7 @@ export const setPositions: { value: SetPosition; label: string; description: str
   { value: "oposto", label: "Oposto", description: "P2" },
   { value: "pipe", label: "Pipe", description: "P6" },
   { value: "fundo1", label: "Fundo 1", description: "P1" },
+  { value: "fundo5", label: "Fundo 5", description: "P5" },
   { value: "segunda", label: "Segunda", description: "2ª" },
 ]
 
@@ -109,6 +195,7 @@ export const positionLabels: Record<SetPosition, string> = {
   oposto: "Oposto",
   pipe: "Pipe",
   fundo1: "Fundo 1",
+  fundo5: "Fundo 5",
   segunda: "Segunda",
 }
 
@@ -121,6 +208,9 @@ export const attackTypeLabels: Record<AttackType, string> = {
   pingo: "Pingo",
   ataque_5: "Ataque 5",
   ataque_1: "Ataque 1",
+  reto: "Reto",
+  bola_gratis: "Bola de graça",
+  bola_segunda: "Bola de segunda",
 }
 
 export const attackLineColors: Record<AttackType, string> = {
@@ -132,6 +222,9 @@ export const attackLineColors: Record<AttackType, string> = {
   pingo: "#10b981",
   ataque_5: "#0891b2",
   ataque_1: "#be185d",
+  reto: "#0ea5e9",
+  bola_gratis: "#eab308",
+  bola_segunda: "#ec4899",
 }
 
 export interface Line {
@@ -143,7 +236,7 @@ export interface Line {
 
 export function getAttackLines(position: SetPosition, attackType: AttackType): Line {
   let startX = 100
-  if (position === "ponta") startX = 180
+  if (position === "ponta" || position === "fundo5") startX = 180
   else if (position === "meio" || position === "pipe") startX = 100
   else if (position === "oposto" || position === "fundo1" || position === "segunda") startX = 20
 
@@ -153,7 +246,7 @@ export function getAttackLines(position: SetPosition, attackType: AttackType): L
   if (attackType === "pingo") {
     endX = 100
     endY = 70
-  } else if (position === "ponta") {
+  } else if (position === "ponta" || position === "fundo5") {
     switch (attackType) {
       case "paralela":
         endX = 180
