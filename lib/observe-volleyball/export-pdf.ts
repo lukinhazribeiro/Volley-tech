@@ -1,7 +1,7 @@
 import type { jsPDF } from "jspdf"
 import type { ObserveMatch, ObserveRecord, Side } from "./data"
 import { effectiveRecords } from "./scoring"
-import { COMPARATIVE_PAGES, drawComparativeReport } from "./comparative-pdf"
+import { COMPARATIVE_PAGES, drawComparativeReport, header as drawReportHeader } from "./comparative-pdf"
 import { playerStats } from "./player-stats"
 import { computeTGP } from "@/lib/tgp"
 
@@ -10,13 +10,15 @@ type Rgb = [number, number, number]
 
 const PAGE_WIDTH = 297
 const PAGE_HEIGHT = 210
-const MARGIN = 12
-const INK: Rgb = [24, 24, 27]
-const ACCENT: Rgb = [248, 76, 0]
-const SLATE: Rgb = [71, 85, 105]
-const MUTED: Rgb = [113, 113, 122]
-const ZEBRA: Rgb = [244, 244, 245]
-const GRID: Rgb = [228, 228, 231]
+const MARGIN = 8
+const TABLE_TOP = 38
+const INK: Rgb = [11, 27, 51]
+const NAVY: Rgb = [10, 42, 94]
+const ORANGE: Rgb = [255, 122, 26]
+const MUTED: Rgb = [81, 98, 125]
+const SOFT: Rgb = [242, 245, 250]
+const GRID: Rgb = [201, 211, 226]
+const WHITE: Rgb = [255, 255, 255]
 
 const STAT_HEAD = ["Atleta", "Passe A/B/C/E", "Saque C/P/E", "Ataque C/P/E", "Bloqueio C/P/E", "Defesa AT/CO/VL/E", "Levant. P/M/O/F/S/E", "TG", "TP", "TE", "TGP"]
 const LEGEND = "C = certo · P = ponto · E = erro · AT/CO/VL = defesa de ataque, contra-ataque e vôlei · P/M/O/F/S = levantamento por tipo · TG = pontos feitos · TP = ações positivas · TE = erros"
@@ -62,19 +64,17 @@ function lastTableY(doc: jsPDF, fallback: number) {
   return (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? fallback
 }
 
-function sectionTitle(doc: jsPDF, title: string, subtitle?: string) {
-  doc.setFillColor(...ACCENT)
-  doc.rect(MARGIN, 11, 1.6, subtitle ? 10 : 6, "F")
-  doc.setFont("helvetica", "bold")
-  doc.setFontSize(15)
-  doc.setTextColor(...INK)
-  doc.text(title, MARGIN + 4, 16)
-  if (subtitle) {
-    doc.setFont("helvetica", "normal")
-    doc.setFontSize(9)
-    doc.setTextColor(...MUTED)
-    doc.text(subtitle, MARGIN + 4, 21)
-  }
+function sectionTitle(doc: jsPDF, title: string, subtitle: string) {
+  doc.setFillColor(...ORANGE)
+  doc.rect(MARGIN, 25, 1, 8, "F")
+  doc.setFont("helvetica", "bolditalic")
+  doc.setFontSize(11)
+  doc.setTextColor(...NAVY)
+  doc.text(title.toUpperCase(), MARGIN + 3.5, 28.6)
+  doc.setFont("helvetica", "normal")
+  doc.setFontSize(7.5)
+  doc.setTextColor(...MUTED)
+  doc.text(subtitle, MARGIN + 3.5, 32.4)
 }
 
 function slug(value: string) {
@@ -89,17 +89,17 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
   const names: Record<Side, string> = { A: match.team_a_name, B: match.team_b_name }
   const teams: Record<Side, ObserveMatch["team_a"]> = { A: match.team_a, B: match.team_b }
 
+  // Mesmo padrão do relatório de uma equipe: fundo branco, cabeçalho cinza-claro, total em azul-marinho e grade clara.
   const tableBase = {
-    theme: "striped" as const,
-    margin: { left: MARGIN, right: MARGIN, bottom: 16 },
-    headStyles: { fillColor: INK, textColor: [255, 255, 255] as Rgb, fontStyle: "bold" as const, fontSize: 8 },
-    footStyles: { fillColor: [255, 237, 225] as Rgb, textColor: INK, fontStyle: "bold" as const },
-    alternateRowStyles: { fillColor: ZEBRA },
-    styles: { fontSize: 8, cellPadding: 2, textColor: INK, lineColor: GRID },
+    theme: "grid" as const,
+    margin: { left: MARGIN, right: MARGIN, top: TABLE_TOP, bottom: 16 },
+    headStyles: { fillColor: SOFT, textColor: INK, fontStyle: "bold" as const, fontSize: 7.5 },
+    footStyles: { fillColor: NAVY, textColor: WHITE, fontStyle: "bold" as const },
+    styles: { font: "helvetica", fontSize: 7.5, cellPadding: 1.6, textColor: INK, fillColor: WHITE, lineColor: GRID, lineWidth: 0.15, valign: "middle" as const },
     showHead: "everyPage" as const,
   }
 
-  // Relatório comparativo das duas equipes (páginas escuras)
+  // Relatório comparativo das duas equipes
   drawComparativeReport(doc, match, records)
 
   // Planilhas individuais: geral e, só quando há mais de um set, uma por set (com um único set seria a mesma planilha repetida)
@@ -111,16 +111,19 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
       const actions = effective.filter(r => r.side === side && r.collector === "action" && (!set || r.set_number === set))
       const perPlayer = team.players.map(player => ({ player, stats: playerStats(actions, player.number) }))
       doc.addPage()
-      sectionTitle(doc, `Planilha individual — ${team.name}`, set ? `Set ${set}` : "Partida completa (todos os sets)")
       autoTable(doc, {
         ...tableBase,
-        startY: 26,
+        startY: TABLE_TOP,
         head: [STAT_HEAD],
         body: perPlayer.map(({ player, stats }) => statsRow(`#${player.number} ${player.name}`, stats)),
         foot: [statsRow("Total da equipe", aggregate(perPlayer.map(p => p.stats)))],
         showFoot: "lastPage",
-        styles: { ...tableBase.styles, fontSize: 7.5 },
-        columnStyles: { 0: { cellWidth: 48 } },
+        columnStyles: { 0: { cellWidth: 48, fontStyle: "bold" } },
+        // Cada página da planilha (inclusive as de continuação) leva o mesmo cabeçalho do relatório.
+        didDrawPage: () => {
+          drawReportHeader(doc, "PLANILHA INDIVIDUAL DOS ATLETAS")
+          sectionTitle(doc, `Planilha individual — ${team.name}`, set ? `Set ${set}` : "Partida completa (todos os sets)")
+        },
       })
       doc.setFont("helvetica", "normal")
       doc.setFontSize(7)
@@ -128,41 +131,6 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
       doc.text(LEGEND, MARGIN, lastTableY(doc, 100) + 6, { maxWidth: PAGE_WIDTH - MARGIN * 2 })
     }
   }
-
-  // Registros completos
-  doc.addPage()
-  sectionTitle(doc, "Registros completos", "Todos os sets e equipes, na ordem em que foram coletados")
-  autoTable(doc, {
-    ...tableBase,
-    startY: 26,
-    head: [["Hora", "Set", "Equipe", "Coletor", "Fundamento", "Atleta", "Posição", "Resultado", "Origem", "Destino", "Detalhe", "Associação"]],
-    body: effective.map(r => [
-      new Date(r.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-      String(r.set_number),
-      names[r.side],
-      r.collector === "action" ? "Ação" : "Trajetória",
-      r.skill,
-      r.player_number === null ? "—" : `#${r.player_number} ${r.player_name ?? ""}`,
-      r.position ?? "—",
-      r.result ?? "—",
-      r.origin ?? "—",
-      r.destination?.toString() ?? "—",
-      r.detail ?? "—",
-      r.collector === "spatial" ? (r.linked_action_id ? "Associada" : "Pendente") : "—",
-    ]),
-    styles: { ...tableBase.styles, fontSize: 7 },
-  })
-
-  // Rastreabilidade
-  doc.addPage()
-  sectionTitle(doc, "Rastreabilidade dos registros", "Identificadores, horário de coleta e resultado original antes de ajustes por bloqueio")
-  autoTable(doc, {
-    ...tableBase,
-    startY: 26,
-    head: [["ID", "Registrado em", "Resultado original", "ID da ação associada"]],
-    body: records.map(r => [r.id, new Date(r.created_at).toLocaleString("pt-BR"), r.result ?? "—", r.linked_action_id ?? "—"]),
-    styles: { ...tableBase.styles, fontSize: 7 },
-  })
 
   const pages = doc.getNumberOfPages()
   for (let page = COMPARATIVE_PAGES + 1; page <= pages; page++) {

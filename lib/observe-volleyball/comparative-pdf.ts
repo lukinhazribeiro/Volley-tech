@@ -143,7 +143,7 @@ function pageBackground(doc: jsPDF) {
   doc.rect(0, 0, PAGE_W, PAGE_H, "F")
 }
 
-function header(doc: jsPDF, subtitle: string) {
+export function header(doc: jsPDF, subtitle: string) {
   doc.setFillColor(...NAVY)
   doc.rect(0, 0, PAGE_W, 20, "F")
   doc.setFillColor(...ORANGE)
