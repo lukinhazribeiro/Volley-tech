@@ -12,10 +12,11 @@ import { SettingDashboard } from "./setting-dashboard"
 import { DefenseDashboard } from "./defense-dashboard"
 import { RallyDashboard } from "./rally-dashboard"
 import { ScoreProgression } from "./score-progression"
+import { BlockDashboard } from "./block-dashboard"
 import { exportObservePdf } from "@/lib/observe-volleyball/export-pdf"
 
-type View = "resumo" | "saque" | "ataque" | "defesa" | "levantamento" | "transicao" | "atletas" | "relatorio" | "associacoes"
-const views: Array<[View, string]> = [["resumo", "Resumo"], ["saque", "Saque"], ["ataque", "Ataque"], ["defesa", "Defesa"], ["levantamento", "Levantamento"], ["transicao", "Transição / Rally"], ["atletas", "Atletas"], ["relatorio", "Relatório"], ["associacoes", "Associações"]]
+type View = "resumo" | "saque" | "ataque" | "defesa" | "bloqueio" | "levantamento" | "transicao" | "atletas" | "relatorio" | "associacoes"
+const views: Array<[View, string]> = [["resumo", "Resumo"], ["saque", "Saque"], ["ataque", "Ataque"], ["defesa", "Defesa"], ["bloqueio", "Bloqueio"], ["levantamento", "Levantamento"], ["transicao", "Transição / Rally"], ["atletas", "Atletas"], ["relatorio", "Relatório"], ["associacoes", "Associações"]]
 
 export function Monitor({ match, records: allRecords }: { match: ObserveMatch; records: ObserveRecord[] }) {
   const [side, setSide] = useState<"A" | "B">("A")
@@ -40,6 +41,7 @@ export function Monitor({ match, records: allRecords }: { match: ObserveMatch; r
     {(view === "saque" || view === "ataque") && <SkillAnalysis skill={view} actions={actions} spatial={spatial} />}
     {view === "levantamento" && <SettingDashboard match={match} records={allRecords} side={side} setNumber={setNumber} />}
     {view === "defesa" && <DefenseDashboard match={match} records={allRecords} side={side} setNumber={setNumber} />}
+    {view === "bloqueio" && <BlockDashboard match={match} records={allRecords} setNumber={setNumber} />}
     {view === "transicao" && <RallyDashboard match={match} records={allRecords} side={side} setNumber={setNumber} />}
     {view === "atletas" && <PlayerSheet team={side === "A" ? match.team_a : match.team_b} actions={actions} />}
     {view === "relatorio" && <><div className="flex flex-wrap items-center gap-2"><button type="button" className="button primary" onClick={() => void downloadPdf()}>Baixar PDF completo · ambas as equipes e todos os sets</button><Link className="button" href={`/volley-hub/historico?importar=observe&jogo=${match.id}`}>Enviar ao Hub histórico (IPTV e TGP)</Link></div>{pdfError && <p role="alert">{pdfError}</p>}<p className="obs-caption">O PDF completo inclui placar por set, planilhas individuais e todos os registros. O relatório abaixo usa os filtros selecionados. O envio ao Hub abre a importação com esta partida já marcada e calcula IPTV e TGP por atleta; reenviar atualiza os dados.</p><AnalysisReport match={match} records={allRecords} side={side} setNumber={setNumber} /></>}

@@ -1,4 +1,4 @@
-export type AttackDirection = "Diagonal longa" | "Diagonal média" | "Diagonal curta" | "Pingo cruzado" | "Pingo centralizado" | "Pingo paralelo" | "Paragonal" | "Reto"
+export type AttackDirection = "Diagonal longa" | "Diagonal média" | "Diagonal curta" | "Pingo cruzado" | "Pingo centralizado" | "Pingo paralelo" | "Paragonal" | "Reto" | "Bola de graça" | "Bola de segunda"
 
 export const attackDirectionColors: Record<AttackDirection, string> = {
   "Paragonal": "#7c3aed",
@@ -9,6 +9,8 @@ export const attackDirectionColors: Record<AttackDirection, string> = {
   "Pingo cruzado": "#059669",
   "Pingo centralizado": "#0891b2",
   "Pingo paralelo": "#4d7c0f",
+  "Bola de graça": "#db2777",
+  "Bola de segunda": "#ca8a04",
 }
 
 export const unclassifiedDirectionColor = "#64748b"
@@ -35,6 +37,9 @@ const middle: Partial<Record<number, AttackDirection>> = {
 
 export function attackDirection(origin: string | null, destination: number | null): AttackDirection | null {
   if (destination === null) return null
+  // Ataque saindo do fundo esquerdo (P5) tem tipo próprio: para a zona 6 é bola de graça e para a zona 2 é bola de segunda.
+  if (origin === "P5" && destination === 6) return "Bola de graça"
+  if (origin === "P5" && destination === 2) return "Bola de segunda"
   if (origin === "P4/P5") origin = "P4"
   else if (origin === "P2/P1") origin = "P2"
   else if (origin === "P3/P6") origin = "P3"

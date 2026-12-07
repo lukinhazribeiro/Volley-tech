@@ -57,12 +57,12 @@ export const resultLabels: Record<string, string> = {
   P: "Ponta (4)", M: "Meio (3)", O: "Oposto (2)", F: "Fundo (6)", S: "Segunda (1)",
 }
 const resultKeys: Record<PlayerSkill, string[]> = {
-  passe: ["A", "B", "C", "erro"],
+  passe: ["A", "B", "C", "certo", "erro"],
   saque: ["ponto", "certo", "erro"],
   ataque: ["ponto", "certo", "erro"],
   bloqueio: ["ponto", "certo", "erro"],
   defesa: ["AT", "CO", "VL", "erro"],
-  levantamento: ["P", "M", "O", "F", "S", "erro"],
+  levantamento: ["P", "M", "O", "F", "S", "certo", "erro"],
 }
 
 export type Row = { key: string; label: string; count: number; pct: number }
