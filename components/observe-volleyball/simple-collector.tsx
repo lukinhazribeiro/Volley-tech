@@ -21,7 +21,7 @@ const choices: Array<{ skill: Skill; label: string; icon: typeof Volleyball; res
   { skill: "defesa", label: "Defesa", icon: Shield, results: [["auto", "Registrar"], ["erro", "Erro"]] },
 ]
 
-const rivalSkills: Array<[Skill, string]> = [["saque", "Saque"], ["ataque", "Ataque"]]
+const rivalSkills: Array<[Skill, string]> = [["saque", "Saque"], ["ataque", "Ataque"], ["bloqueio", "Bloqueio"]]
 const rivalResults: Array<[string, string]> = [["ponto", "Ponto"], ["erro", "Erro"]]
 
 type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void; onUndo: () => Promise<void> }
@@ -29,7 +29,7 @@ type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number;
 const skillLabels: Record<string, string> = { ...Object.fromEntries(choices.map(c => [c.skill, c.label])), adversario: "Adversário" }
 const resultLabels: Record<string, string> = { certo: "Certo", ponto: "Ponto", erro: "Erro", AT: "Defesa de ataque", CO: "Cobertura", VL: "Volume" }
 
-// Modo simples: registra a equipe observada por fundamento e resultado, sem escolher atleta, e o saque, o ataque, os pontos e os erros do adversário. A quadra mostra o rodízio só para referência visual.
+// Modo simples: registra a equipe observada por fundamento e resultado, sem escolher atleta, e o saque, o ataque, o bloqueio, os pontos e os erros do adversário. A quadra mostra o rodízio só para referência visual.
 export function SimpleCollector({ match, records, setNumber, save, rotate, busy, initialServer, onInitialServerChange, onUndo }: Props) {
   const [editing, setEditing] = useState<{ side: Side; team: TeamConfig } | null>(null)
   const [mySide, setMySide] = useState<Side>("A")
