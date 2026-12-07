@@ -5,22 +5,17 @@ import { ArrowUpRight } from "lucide-react"
 import { VOLLEY_MODULES, type VolleyModule } from "@/lib/hub/modules"
 import { useLanguage } from "@/lib/i18n/provider"
 
-/** Cards de linha superior ocupam 2 de 6 colunas; os da linha inferior ocupam 3. */
+/** Quatro cards em grade 2x2: cada um ocupa 3 de 6 colunas no desktop. */
 const CARD_SPAN: Record<string, string> = {
-  "observe-volleyball": "lg:col-span-2",
-  "scout-action": "lg:col-span-2",
-  "summary-game": "lg:col-span-2",
+  "observe-volleyball": "lg:col-span-3",
+  "summary-game": "lg:col-span-3",
   "attack-position": "lg:col-span-3",
-  gestao: "sm:col-span-2 lg:col-span-3",
+  gestao: "lg:col-span-3",
 }
-
-/** O Observe Volleyball já traz o logotipo na própria imagem. */
-const TITLE_IN_IMAGE = new Set(["observe-volleyball"])
 
 function ModuleCard({ module: m }: { module: VolleyModule }) {
   const { t } = useLanguage()
   const [first, ...rest] = m.title.split(" ")
-  const titleInImage = TITLE_IN_IMAGE.has(m.key)
 
   return (
     <Link
@@ -41,15 +36,11 @@ function ModuleCard({ module: m }: { module: VolleyModule }) {
         <ArrowUpRight className="absolute right-3 top-3 h-5 w-5 text-[var(--hub-text)] opacity-0 drop-shadow transition-opacity group-hover:opacity-90" />
       </div>
 
-      <div className={`relative flex flex-1 flex-col px-4 pb-4 ${titleInImage ? "pt-1" : "-mt-9"}`}>
-        {titleInImage ? (
-          <h3 className="sr-only">{m.title}</h3>
-        ) : (
-          <h3 className="text-2xl font-extrabold italic leading-[1.05] tracking-tight sm:text-3xl">
-            <span className="block text-[var(--hub-text)]">{first}</span>
-            <span className="block text-[var(--hub-accent)]">{rest.join(" ")}</span>
-          </h3>
-        )}
+      <div className="relative -mt-9 flex flex-1 flex-col px-4 pb-4">
+        <h3 className="text-2xl font-extrabold italic leading-[1.05] tracking-tight sm:text-3xl">
+          <span className="block text-[var(--hub-text)]">{first}</span>
+          <span className="block text-[var(--hub-accent)]">{rest.join(" ")}</span>
+        </h3>
         {m.subtitleKey ? (
           <p className="mt-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--hub-accent)]">
             {t(m.subtitleKey)}
