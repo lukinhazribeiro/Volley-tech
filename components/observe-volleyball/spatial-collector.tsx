@@ -5,11 +5,13 @@ import { ArrowRight, ArrowLeftRight, Info, Target, Undo2, Volleyball } from "luc
 import type { NewRecord, ObserveMatch, ObserveRecord, Side } from "@/lib/observe-volleyball/data"
 import { effectiveRecords } from "@/lib/observe-volleyball/scoring"
 import { attackDefenseLinks } from "@/lib/observe-volleyball/attack-defense"
+import { useConfirm } from "./confirm-dialog"
 
 import { attackDirection, destinationZones } from "@/lib/observe-volleyball/attack-directions"
 
 const zones = destinationZones
 export function SpatialCollector({ match, setNumber, save, onUndo, busy, records }: { match: ObserveMatch; setNumber: number; save: (r: NewRecord) => Promise<boolean>; onUndo: (id: string) => Promise<void>; busy: boolean; records: ObserveRecord[] }) {
+  const { confirm, dialog } = useConfirm()
   const [side, setSide] = useState<Side>("A")
   const [skill, setSkill] = useState<"saque" | "ataque">("saque")
   const [origin, setOrigin] = useState("")
@@ -28,7 +30,7 @@ export function SpatialCollector({ match, setNumber, save, onUndo, busy, records
   const lastSpatialLabel = lastSpatial ? `${lastSpatial.skill} da equipe ${lastSpatial.side === "A" ? match.team_a_name : match.team_b_name} (${lastSpatial.origin} → zona ${lastSpatial.destination})` : ""
   async function undo() {
     if (!lastSpatial) return
-    if (!window.confirm(`Desfazer a última trajetória: ${lastSpatialLabel}?`)) return
+    if (!(await confirm({ tone: "undo", title: "Desfazer última trajetória?", message: lastSpatialLabel, confirmLabel: "Desfazer" }))) return
     await onUndo(lastSpatial.id)
   }
   const links = skill === "ataque" ? attackDefenseLinks(records, side, setNumber).filter(l => l.defense) : []
@@ -37,7 +39,7 @@ export function SpatialCollector({ match, setNumber, save, onUndo, busy, records
     const ok = await save({ match_id: match.id, collector: "spatial", side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: null, origin, destination, detail: finalDetail })
     if (ok) { setOrigin(""); setDestination(null); if (skill === "ataque") setDetail("") }
   }
-  return <div className="obs-spatial">
+  return <div className="obs-spatial">{dialog}
     <div className="obs-spatial-title"><div><b>OBSERVE<br />VOLLEYBALL</b></div><div><strong>COLETOR 2</strong><span>Mapeamento Espacial</span></div></div>
     <div className="obs-match-info">Jogo: <strong>{match.team_a_name} × {match.team_b_name}</strong><span>Set: {setNumber}</span></div>
     <button type="button" className="obs-team-switch" onClick={() => setSide(side === "A" ? "B" : "A")}><ArrowLeftRight size={20} /> Visualizar equipe: <strong>{side === "A" ? match.team_a_name : match.team_b_name}</strong></button><p className="obs-caption">A equipe da trajetória é definida automaticamente pela ação correspondente no coletor 1. Registre saques, ataques e defesas na mesma ordem nos dois coletores.</p>
