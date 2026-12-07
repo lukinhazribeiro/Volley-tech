@@ -87,6 +87,8 @@ const directionToAttackType: Record<AttackDirection, AttackType> = {
   "Pingo paralelo": "pingo",
   Paragonal: "paragonal",
   Reto: "reto",
+  "Bola de graça": "bola_gratis",
+  "Bola de segunda": "bola_segunda",
 }
 
 export interface AttackClassification {
