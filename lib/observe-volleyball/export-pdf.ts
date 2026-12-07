@@ -102,10 +102,12 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
   // Relatório comparativo das duas equipes (páginas escuras)
   drawComparativeReport(doc, match, records)
 
-  // Planilhas individuais, geral e por set
+  // Planilhas individuais: geral e, só quando há mais de um set, uma por set (com um único set seria a mesma planilha repetida)
+  const actionSets = Array.from(new Set(effective.filter(r => r.collector === "action").map(r => r.set_number))).sort((a, b) => a - b)
+  const sheetSets = actionSets.length > 1 ? [0, ...actionSets] : [0]
   for (const side of ["A", "B"] as const) {
     const team = teams[side]
-    for (const set of [0, ...sets]) {
+    for (const set of sheetSets) {
       const actions = effective.filter(r => r.side === side && r.collector === "action" && (!set || r.set_number === set))
       const perPlayer = team.players.map(player => ({ player, stats: playerStats(actions, player.number) }))
       doc.addPage()
