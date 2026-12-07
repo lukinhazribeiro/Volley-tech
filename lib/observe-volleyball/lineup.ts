@@ -92,8 +92,8 @@ export function reconcileSettings(records: ObserveRecord[], teams: { team_a: Tea
   const fixes = new Map<string, RecordFix>()
   const moveTo = (record: Pick<ObserveRecord, "id">, side: Side) => {
     const { position, player } = onCourtSetter(side === "A" ? teams.team_a : teams.team_b)
-    if (!player || !position) return false
-    fixes.set(record.id, { id: record.id, side, player_number: player.number, player_name: player.name, position })
+    // Modo simples não escolhe atleta: sem levantador em quadra, a equipe é corrigida e o registro fica sem atleta.
+    fixes.set(record.id, { id: record.id, side, player_number: player?.number ?? null, player_name: player?.name ?? null, position: player && position ? position : null })
     return true
   }
   const actions = records.filter(record => record.collector === "action")

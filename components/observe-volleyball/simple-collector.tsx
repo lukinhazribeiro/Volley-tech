@@ -72,9 +72,25 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
     return { match_id: match.id, collector: "action" as const, side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: isDefense && result === "auto" ? defenseType : result, origin: null, destination: null, detail: isDefense ? defenseType : null }
   }
 
+  // O levantamento pertence à equipe que acabou de passar ou defender, qualquer que seja a barra usada para lançá-lo:
+  // passe do adversário + Levantamento na barra normal + ataque do adversário conta para o adversário, não para a equipe observada.
+  function settingTeam(previous: ObserveRecord | undefined): Side {
+    const open = previous && previous.result !== "ponto" && previous.result !== "erro" ? previous : undefined
+    return open && setterFeeders.includes(open.skill) ? open.side : mySide
+  }
+  const settingSide = settingTeam(lastAction)
+
   async function record(skill: Skill, side: Side, result: string) {
     const previous = setActions.at(-1)
     const rows: NewRecord[] = []
+    if (skill === "levantamento") {
+      const owner = settingTeam(previous)
+      const { position, player } = onCourtSetter(owner === "A" ? match.team_a : match.team_b)
+      const gained = serveGainedBy(records, [...records, makeRow("levantamento", owner, result)] as ObserveRecord[], setNumber, initialServer)
+      if (!(await save(makeRow("levantamento", owner, result, null, player ? { number: player.number, name: player.name } : null, player && position ? position : null)))) return
+      if (gained) await rotate(gained, rotateTeamClockwise(gained === "A" ? match.team_a : match.team_b))
+      return
+    }
     if (skill === "ataque" && previous && previous.side === side && previous.result !== "erro" && previous.result !== "ponto" && setterFeeders.includes(previous.skill)) rows.push(setting(side))
     if (skill === "passe" && side === rival && result === "certo") rows.push(...rivalPasseRows(previous))
     else rows.push(buildRow(skill, side, result, previous))
@@ -118,12 +134,12 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
       <button type="button" className="button flex items-center gap-2" disabled={busy || !lastAction} title="Remove o último registro deste set (erro de toque ou ponto devolvido pelo juiz)" onClick={() => void onUndo()}><Undo2 size={18} aria-hidden="true" />Desfazer último registro</button>
     </div>
     <div className="obs-action-rows">
-      {choices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label}</strong></div><div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy} onClick={() => void record(row.skill, mySide, value)}>{label}</button>)}</div></div>)}
+      {choices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label}</strong>{row.skill === "levantamento" && <small className="muted block text-xs" aria-live="polite">conta para {name(settingSide)}</small>}</div><div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy} onClick={() => void record(row.skill, mySide, value)}>{label}</button>)}</div></div>)}
       <div className="obs-action-row"><div className="obs-action-label"><span><Users size={27} aria-hidden="true" /></span><strong>Adversário ({name(rival)})</strong></div><div className="obs-action-results obs-rival-results">
         <div className="obs-rival-group" role="group" aria-label="Ação do adversário (registra como certo)">{rivalSkills.map(([skill, label]) => <button type="button" key={skill} className="obs-result" disabled={busy} onClick={() => void record(skill, rival, "certo")}>{label}</button>)}</div>
         <div className="obs-rival-group obs-rival-outcome" role="group" aria-label={convertible ? `Resultado: altera ${skillLabels[convertible.skill]} do adversário` : "Resultado do adversário"}>{rivalResults.map(([result, label]) => <button type="button" key={result} className={`obs-result obs-result-${result}`} disabled={busy || (passiveTouch && result === "ponto")} onClick={() => void recordRivalResult(result)}>{label}</button>)}</div>
       </div></div>
-      <p className="muted text-xs">Adversário: toque em Saque, Ataque, Bloqueio ou Passe para registrar a ação. Em seguida, Ponto ou Erro altera esse mesmo registro. Passe depois do saque vale passe certo; depois de ataque ou bloqueio vira defesa de ataque ou cobertura; depois de outro passe ou defesa vira defesa de volume com bola de graça no ataque. Ataque depois de passe ou defesa da mesma equipe registra o levantamento do levantador em quadra.</p>
+      <p className="muted text-xs">Adversário: toque em Saque, Ataque, Bloqueio ou Passe para registrar a ação. Em seguida, Ponto ou Erro altera esse mesmo registro. Passe depois do saque vale passe certo; depois de ataque ou bloqueio vira defesa de ataque ou cobertura; depois de outro passe ou defesa vira defesa de volume com bola de graça no ataque. Ataque depois de passe ou defesa da mesma equipe registra o levantamento do levantador em quadra. Levantamento lançado na barra normal logo depois de um passe ou defesa do adversário conta para o adversário, e o aviso ao lado de Levantamento mostra a equipe que vai receber o registro.</p>
     </div>
   </div>
 }
