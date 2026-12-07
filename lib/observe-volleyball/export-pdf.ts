@@ -1,6 +1,7 @@
 import type { jsPDF } from "jspdf"
 import type { ObserveMatch, ObserveRecord, Side } from "./data"
-import { effectiveRecords, linkedBlockError, matchScore } from "./scoring"
+import { effectiveRecords } from "./scoring"
+import { COMPARATIVE_PAGES, drawComparativeReport } from "./comparative-pdf"
 import { playerStats } from "./player-stats"
 import { computeTGP } from "@/lib/tgp"
 
@@ -57,21 +58,6 @@ function aggregate(list: Stats[]): Stats {
   return total
 }
 
-function scoreTimeline(records: ObserveRecord[], setNumber: number) {
-  const actions = effectiveRecords(records).filter(r => r.collector === "action")
-  const timeline = [{ A: 0, B: 0 }]
-  const score = { A: 0, B: 0 }
-  for (let i = 0; i < actions.length; i++) {
-    const action = actions[i]
-    if (action.set_number !== setNumber || linkedBlockError(actions[i - 1], action)) continue
-    if (action.result === "ponto") score[action.side]++
-    else if (action.result === "erro") score[action.side === "A" ? "B" : "A"]++
-    else continue
-    timeline.push({ ...score })
-  }
-  return timeline
-}
-
 function lastTableY(doc: jsPDF, fallback: number) {
   return (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? fallback
 }
@@ -91,50 +77,6 @@ function sectionTitle(doc: jsPDF, title: string, subtitle?: string) {
   }
 }
 
-function drawProgressionChart(doc: jsPDF, x: number, y: number, w: number, h: number, title: string, timeline: { A: number; B: number }[], nameA: string, nameB: string) {
-  const plot = { x: x + 9, y: y + 12, w: w - 13, h: h - 20 }
-  const last = timeline[timeline.length - 1]
-  const maxY = Math.max(25, Math.ceil(Math.max(last.A, last.B) / 5) * 5)
-  const steps = Math.max(timeline.length - 1, 1)
-  const px = (i: number) => plot.x + (i / steps) * plot.w
-  const py = (v: number) => plot.y + plot.h - (v / maxY) * plot.h
-
-  doc.setFont("helvetica", "bold")
-  doc.setFontSize(10)
-  doc.setTextColor(...INK)
-  doc.text(title, x, y + 4)
-  doc.setFont("helvetica", "normal")
-  doc.setFontSize(8)
-  doc.setTextColor(...MUTED)
-  doc.text(`${last.A} × ${last.B}`, x + w, y + 4, { align: "right" })
-
-  doc.setLineWidth(0.15)
-  doc.setDrawColor(...GRID)
-  doc.setFontSize(7)
-  for (let v = 0; v <= maxY; v += 5) {
-    doc.line(plot.x, py(v), plot.x + plot.w, py(v))
-    doc.text(String(v), plot.x - 2, py(v) + 1, { align: "right" })
-  }
-  doc.text("Pontos disputados", plot.x + plot.w / 2, plot.y + plot.h + 6, { align: "center" })
-
-  const series: [Rgb, "A" | "B"][] = [[ACCENT, "A"], [SLATE, "B"]]
-  doc.setLineWidth(0.7)
-  for (const [color, side] of series) {
-    doc.setDrawColor(...color)
-    for (let i = 1; i < timeline.length; i++) doc.line(px(i - 1), py(timeline[i - 1][side]), px(i), py(timeline[i][side]))
-  }
-
-  doc.setFontSize(7)
-  doc.setFillColor(...ACCENT)
-  doc.rect(x, y + 7, 3, 1.4, "F")
-  doc.setTextColor(...INK)
-  doc.text(nameA, x + 4.5, y + 8.2)
-  const offset = x + 8 + doc.getTextWidth(nameA)
-  doc.setFillColor(...SLATE)
-  doc.rect(offset, y + 7, 3, 1.4, "F")
-  doc.text(nameB, offset + 4.5, y + 8.2)
-}
-
 function slug(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase()
 }
@@ -146,15 +88,6 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
   const sets = Array.from(new Set(records.map(r => r.set_number))).sort((a, b) => a - b)
   const names: Record<Side, string> = { A: match.team_a_name, B: match.team_b_name }
   const teams: Record<Side, ObserveMatch["team_a"]> = { A: match.team_a, B: match.team_b }
-  const dateLabel = new Date(match.created_at).toLocaleDateString("pt-BR")
-  const finished = Boolean(match.finished_at)
-
-  const setScores = sets.map(set => ({ set, ...matchScore(records, set, match.score_adjustments) }))
-  const won = { A: 0, B: 0 }
-  for (const s of setScores) {
-    if (s.A > s.B) won.A++
-    else if (s.B > s.A) won.B++
-  }
 
   const tableBase = {
     theme: "striped" as const,
@@ -166,87 +99,8 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
     showHead: "everyPage" as const,
   }
 
-  // Capa e resumo
-  doc.setFillColor(...INK)
-  doc.rect(0, 0, PAGE_WIDTH, 38, "F")
-  doc.setFillColor(...ACCENT)
-  doc.rect(0, 38, PAGE_WIDTH, 1.5, "F")
-  doc.setFont("helvetica", "bold")
-  doc.setFontSize(9)
-  doc.setTextColor(...ACCENT)
-  doc.text("VOLLEYTECH · OBSERVE VOLLEYBALL", MARGIN, 14)
-  doc.setFontSize(22)
-  doc.setTextColor(255, 255, 255)
-  doc.text(`${names.A} × ${names.B}`, MARGIN, 26)
-  doc.setFont("helvetica", "normal")
-  doc.setFontSize(10)
-  doc.setTextColor(212, 212, 216)
-  doc.text(finished ? `Partida finalizada em ${new Date(match.finished_at as string).toLocaleDateString("pt-BR")} · iniciada em ${dateLabel}` : `Partida em andamento · iniciada em ${dateLabel} · dados parciais`, MARGIN, 33)
-
-  const centerX = PAGE_WIDTH / 2
-  doc.setFont("helvetica", "bold")
-  doc.setFontSize(44)
-  doc.setTextColor(...ACCENT)
-  doc.text(String(won.A), centerX - 18, 66, { align: "center" })
-  doc.setTextColor(...SLATE)
-  doc.text(String(won.B), centerX + 18, 66, { align: "center" })
-  doc.setTextColor(...MUTED)
-  doc.setFontSize(20)
-  doc.text("×", centerX, 65, { align: "center" })
-  doc.setFontSize(10)
-  doc.setTextColor(...INK)
-  doc.text(names.A, centerX - 18, 74, { align: "center", maxWidth: 80 })
-  doc.text(names.B, centerX + 18, 74, { align: "center", maxWidth: 80 })
-  doc.setFont("helvetica", "normal")
-  doc.setFontSize(8)
-  doc.setTextColor(...MUTED)
-  doc.text("sets vencidos", centerX, 80, { align: "center" })
-
-  autoTable(doc, {
-    ...tableBase,
-    startY: 88,
-    head: [["Set", names.A, names.B, "Vencedor", "Pontos disputados", "Registros"]],
-    body: setScores.length
-      ? setScores.map(s => [
-          `Set ${s.set}`,
-          String(s.A),
-          String(s.B),
-          s.A === s.B ? "—" : s.A > s.B ? names.A : names.B,
-          String(scoreTimeline(records, s.set).length - 1),
-          String(records.filter(r => r.set_number === s.set).length),
-        ])
-      : [["Nenhum registro", "", "", "", "", ""]],
-  })
-
-  const teamTotals = (["A", "B"] as const).map(side => {
-    const actions = effective.filter(r => r.side === side && r.collector === "action")
-    const total = aggregate(teams[side].players.map(p => playerStats(actions, p.number)))
-    return [names[side], String(total.skills.saque.ponto), String(total.skills.ataque.ponto), String(total.skills.bloqueio.ponto), String(total.tg), String(total.tp), String(total.te), `${computeTGP(total)}%`]
-  })
-  autoTable(doc, {
-    ...tableBase,
-    startY: lastTableY(doc, 120) + 8,
-    head: [["Equipe — total da partida", "Aces", "Ataques ponto", "Bloqueios ponto", "TG", "TP", "TE", "TGP"]],
-    body: teamTotals,
-  })
-
-  // Evolução de cada set
-  if (sets.length) {
-    doc.addPage()
-    sectionTitle(doc, "Evolução do jogo", "Pontuação acumulada de cada equipe ao longo dos pontos disputados em cada set")
-    const cellW = (PAGE_WIDTH - MARGIN * 2 - 10) / 2
-    const cellH = 80
-    sets.forEach((set, index) => {
-      const slot = index % 4
-      if (index > 0 && slot === 0) {
-        doc.addPage()
-        sectionTitle(doc, "Evolução do jogo", "continuação")
-      }
-      const x = MARGIN + (slot % 2) * (cellW + 10)
-      const y = 30 + Math.floor(slot / 2) * (cellH + 6)
-      drawProgressionChart(doc, x, y, cellW, cellH, `Set ${set}`, scoreTimeline(records, set), names.A, names.B)
-    })
-  }
+  // Relatório comparativo das duas equipes (páginas escuras)
+  drawComparativeReport(doc, match, records)
 
   // Planilhas individuais, geral e por set
   for (const side of ["A", "B"] as const) {
@@ -309,7 +163,7 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
   })
 
   const pages = doc.getNumberOfPages()
-  for (let page = 1; page <= pages; page++) {
+  for (let page = COMPARATIVE_PAGES + 1; page <= pages; page++) {
     doc.setPage(page)
     doc.setDrawColor(...GRID)
     doc.setLineWidth(0.2)
@@ -318,7 +172,7 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
     doc.setFontSize(7)
     doc.setTextColor(...MUTED)
     doc.text(`Volleytech · Observe Volleyball · ${names.A} × ${names.B} · gerado em ${new Date().toLocaleString("pt-BR")}`, MARGIN, PAGE_HEIGHT - 6)
-    doc.text(`Página ${page} de ${pages}`, PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 6, { align: "right" })
+    doc.text(`Página ${page - COMPARATIVE_PAGES} de ${pages - COMPARATIVE_PAGES}`, PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 6, { align: "right" })
   }
 
   doc.save(`observe-volleyball-${slug(names.A)}-x-${slug(names.B)}-${match.created_at.slice(0, 10)}.pdf`)
