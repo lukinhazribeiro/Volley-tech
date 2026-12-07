@@ -33,17 +33,6 @@ export const VOLLEY_MODULES: VolleyModule[] = [
     features: ["Dois coletores", "Mapeamento", "Histórico"],
   },
   {
-    key: "scout-action",
-    title: "Scout Action",
-    tag: "Coleta rápida",
-    description: "Coleta simplificada com 3 botões (Ação, Ponto, Erro), rodízio 5x1 e levantamento automáticos.",
-    subtitleKey: "module.scout-action.subtitle",
-    href: "/scout-action",
-    image: "/images/hub-card-scout.jpg",
-    accent: "#fb923c",
-    features: ["3 botões", "Rodízio 5x1", "Gera índice"],
-  },
-  {
     key: "summary-game",
     title: "Summary Game",
     tag: "Súmula digital",
