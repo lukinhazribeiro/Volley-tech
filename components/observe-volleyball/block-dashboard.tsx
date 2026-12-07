@@ -121,7 +121,7 @@ function SummaryTable({ match, records, sets }: { match: ObserveMatch; records: 
       const total = blockSummary(records, side)
       return <section key={side} className="obs-blk-kpi" style={{ borderColor: COLOR[side] }} aria-label={`Bloqueio de ${names[side]}`}>
         <h4><Shield size={18} aria-hidden="true" style={{ color: COLOR[side] }} />{names[side]}</h4>
-        <dl><div><dt>Bloqueios</dt><dd>{total.total}</dd></div><div><dt>Pontos</dt><dd>{total.pointsFromBlock}</dd></div><div><dt>Toques</dt><dd>{total.certo}</dd></div><div><dt>Erros</dt><dd>{total.erro}</dd></div><div><dt>% dos pontos</dt><dd>{total.share}%</dd></div></dl>
+        <dl><div><dt>Bloqueios</dt><dd>{total.total}</dd></div><div><dt>Pontos</dt><dd>{total.pointsFromBlock}</dd></div><div><dt>Bloqueio certo</dt><dd>{total.certo}</dd></div><div><dt>Erros</dt><dd>{total.erro}</dd></div><div><dt>% dos pontos</dt><dd>{total.share}%</dd></div></dl>
       </section>
     })}</div>
     <div className="obs-table-scroll"><table className="obs-data-table"><thead><tr><th>Set</th><th>Placar</th><th>Pontos de bloqueio {names.A}</th><th>Pontos de bloqueio {names.B}</th><th>Maior sequência {names.A}</th><th>Maior sequência {names.B}</th><th>Maior vantagem {names.A}</th><th>Maior vantagem {names.B}</th></tr></thead>

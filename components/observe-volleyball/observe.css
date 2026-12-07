@@ -171,3 +171,10 @@
 @keyframes obs-confirm-fade { from { opacity:0; } to { opacity:1; } }
 @keyframes obs-confirm-pop { from { opacity:0; transform:translateY(8px) scale(.96); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion:reduce) { .observe .obs-confirm-backdrop, .observe .obs-confirm { animation:none; } }
+
+.observe .obs-live-dot { display:inline-block; width:.5rem; height:.5rem; border-radius:999px; background:var(--obs-border); }
+.observe .obs-live-dot[data-live="true"] { background:#3ddc84; box-shadow:0 0 0 3px rgba(61,220,132,.25); }
+.observe .obs-device-list { display:grid; gap:.5rem; grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); list-style:none; margin:0; padding:0; }
+.observe .obs-device-slot { display:flex; flex-direction:column; gap:.125rem; padding:.5rem .75rem; border:1px solid var(--obs-border); border-radius:.5rem; font-size:.8125rem; }
+.observe .obs-device-slot[data-state="mine"] { border-color:var(--obs-accent); }
+.observe .obs-device-slot[data-state="busy"] { border-color:var(--obs-blue); }
