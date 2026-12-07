@@ -3,6 +3,7 @@ import type { ObserveMatch, ObserveRecord, Side } from "./data"
 import { effectiveRecords } from "./scoring"
 import { COMPARATIVE_PAGES, drawComparativeReport, header as drawReportHeader } from "./comparative-pdf"
 import { playerStats } from "./player-stats"
+import { buildRallyData, type RallyData } from "./rally-analysis"
 import { computeTGP } from "@/lib/tgp"
 
 type Stats = ReturnType<typeof playerStats>
@@ -11,53 +12,172 @@ type Rgb = [number, number, number]
 const PAGE_WIDTH = 297
 const PAGE_HEIGHT = 210
 const MARGIN = 8
+const COLUMN_GAP = 6
 const TABLE_TOP = 38
 const INK: Rgb = [11, 27, 51]
 const NAVY: Rgb = [10, 42, 94]
+const BLUE: Rgb = [31, 124, 242]
 const ORANGE: Rgb = [255, 122, 26]
+const BLUE_TEXT: Rgb = [24, 87, 184]
+const ORANGE_TEXT: Rgb = [184, 78, 5]
 const MUTED: Rgb = [81, 98, 125]
-const SOFT: Rgb = [242, 245, 250]
+const SOFT: Rgb = [238, 242, 248]
 const GRID: Rgb = [201, 211, 226]
 const WHITE: Rgb = [255, 255, 255]
 
-const STAT_HEAD = ["Atleta", "Passe A/B/C/E", "Saque C/P/E", "Ataque C/P/E", "Bloqueio C/P/E", "Defesa AT/CO/VL/E", "Levant. P/M/O/F/S/E", "TG", "TP", "TE", "TGP"]
-const LEGEND = "C = certo · P = ponto · E = erro · AT/CO/VL = defesa de ataque, contra-ataque e vôlei · P/M/O/F/S = levantamento por tipo · TG = pontos feitos · TP = ações positivas · TE = erros"
+const LEGEND =
+  "Destaque na cor da equipe = melhor valor do indicador (menos erros também é melhor). Aproveitamento = ações positivas ÷ total de ações · C = certo · AT/CO/VL = defesa de ataque, contra-ataque e vôlei · P/M/O/F/S = levantamento por tipo · K1 = side-out direto, K2 = defesa e contra-ataque, K3 = transição (rally continua)."
 
-const outcome = (x: { certo: number; ponto: number; erro: number }) => `${x.certo}/${x.ponto}/${x.erro}`
+type Line = { label: string; a: string; b: string; better?: "high" | "low"; av?: number; bv?: number }
+type Group = { title: string; lines: Line[] }
 
-function statsRow(label: string, s: Stats): string[] {
-  const { settings: st } = s
-  return [
-    label,
-    `${s.passes.A}/${s.passes.B}/${s.passes.C}/${s.passes.erro}`,
-    outcome(s.skills.saque),
-    outcome(s.skills.ataque),
-    outcome(s.skills.bloqueio),
-    `${s.defenses.AT}/${s.defenses.CO}/${s.defenses.VL}/${s.skills.defesa.erro}`,
-    `${st.P}/${st.M}/${st.O}/${st.F}/${st.S}/${s.skills.levantamento.erro}`,
-    String(s.tg),
-    String(s.tp),
-    String(s.te),
-    `${computeTGP(s)}%`,
-  ]
+const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0)
+const total = (x: { certo: number; ponto: number; erro: number }) => x.certo + x.ponto + x.erro
+
+function count(label: string, a: number, b: number, better?: "high" | "low"): Line {
+  return { label, a: String(a), b: String(b), better, av: a, bv: b }
+}
+
+function percent(label: string, a: number, b: number): Line {
+  return { label, a: `${a}%`, b: `${b}%`, better: "high", av: a, bv: b }
 }
 
 function aggregate(list: Stats[]): Stats {
-  const total = playerStats([], -1)
+  const sum = playerStats([], -1)
   for (const s of list) {
-    for (const key of Object.keys(total.skills) as (keyof Stats["skills"])[]) {
-      total.skills[key].certo += s.skills[key].certo
-      total.skills[key].ponto += s.skills[key].ponto
-      total.skills[key].erro += s.skills[key].erro
+    for (const key of Object.keys(sum.skills) as (keyof Stats["skills"])[]) {
+      sum.skills[key].certo += s.skills[key].certo
+      sum.skills[key].ponto += s.skills[key].ponto
+      sum.skills[key].erro += s.skills[key].erro
     }
-    for (const key of Object.keys(total.passes) as (keyof Stats["passes"])[]) total.passes[key] += s.passes[key]
-    for (const key of Object.keys(total.defenses) as (keyof Stats["defenses"])[]) total.defenses[key] += s.defenses[key]
-    for (const key of Object.keys(total.settings) as (keyof Stats["settings"])[]) total.settings[key] += s.settings[key]
-    total.tp += s.tp
-    total.te += s.te
-    total.tg += s.tg
+    for (const key of Object.keys(sum.passes) as (keyof Stats["passes"])[]) sum.passes[key] += s.passes[key]
+    for (const key of Object.keys(sum.defenses) as (keyof Stats["defenses"])[]) sum.defenses[key] += s.defenses[key]
+    for (const key of Object.keys(sum.settings) as (keyof Stats["settings"])[]) sum.settings[key] += s.settings[key]
+    sum.tp += s.tp
+    sum.te += s.te
+    sum.tg += s.tg
   }
-  return total
+  return sum
+}
+
+// Soma de todos os atletas que aparecem nos registros da equipe (inclui quem não está na escalação cadastrada).
+function teamStats(actions: ObserveRecord[]): Stats {
+  const numbers = Array.from(new Set(actions.map(r => r.player_number).filter((n): n is number => typeof n === "number")))
+  return aggregate(numbers.map(n => playerStats(actions, n)))
+}
+
+function rallyLine(label: string, key: "K1" | "K2" | "K3" | "DIR", a: RallyData, b: RallyData): Line {
+  const ra = a.rows.find(r => r.key === key)
+  const rb = b.rows.find(r => r.key === key)
+  return {
+    label,
+    a: `${ra?.won ?? 0}/${ra?.count ?? 0} (${ra?.efficiency ?? 0}%)`,
+    b: `${rb?.won ?? 0}/${rb?.count ?? 0} (${rb?.efficiency ?? 0}%)`,
+    better: "high",
+    av: ra?.efficiency ?? 0,
+    bv: rb?.efficiency ?? 0,
+  }
+}
+
+function ratioLine(label: string, a: { won: number; total: number; efficiency: number }, b: { won: number; total: number; efficiency: number }): Line {
+  return { label, a: `${a.won}/${a.total} (${a.efficiency}%)`, b: `${b.won}/${b.total} (${b.efficiency}%)`, better: "high", av: a.efficiency, bv: b.efficiency }
+}
+
+function buildGroups(a: Stats, b: Stats, ra: RallyData, rb: RallyData) {
+  const positive = (s: Stats, key: keyof Stats["skills"]) => pct(s.skills[key].certo + s.skills[key].ponto, total(s.skills[key]))
+  const passTotal = (s: Stats) => s.passes.A + s.passes.B + s.passes.C + s.passes.erro
+  const passEff = (s: Stats) => pct(s.passes.A + s.passes.B, passTotal(s))
+
+  const attack: Group = {
+    title: "Ataque",
+    lines: [
+      count("Total de ataques", total(a.skills.ataque), total(b.skills.ataque)),
+      count("Pontos", a.skills.ataque.ponto, b.skills.ataque.ponto, "high"),
+      count("Certos (bola em jogo)", a.skills.ataque.certo, b.skills.ataque.certo),
+      count("Erros", a.skills.ataque.erro, b.skills.ataque.erro, "low"),
+      percent("Aproveitamento", positive(a, "ataque"), positive(b, "ataque")),
+    ],
+  }
+  const serve: Group = {
+    title: "Saque",
+    lines: [
+      count("Total de saques", total(a.skills.saque), total(b.skills.saque)),
+      count("Pontos (ace)", a.skills.saque.ponto, b.skills.saque.ponto, "high"),
+      count("Certos (bola em jogo)", a.skills.saque.certo, b.skills.saque.certo),
+      count("Erros", a.skills.saque.erro, b.skills.saque.erro, "low"),
+      percent("Aproveitamento", positive(a, "saque"), positive(b, "saque")),
+    ],
+  }
+  const pass: Group = {
+    title: "Passe (recepção)",
+    lines: [
+      count("Total de recepções", passTotal(a), passTotal(b)),
+      count("Passe A", a.passes.A, b.passes.A, "high"),
+      count("Passe B", a.passes.B, b.passes.B),
+      count("Passe C", a.passes.C, b.passes.C, "low"),
+      count("Erros de recepção", a.passes.erro, b.passes.erro, "low"),
+      percent("Aproveitamento (A + B)", passEff(a), passEff(b)),
+    ],
+  }
+  const block: Group = {
+    title: "Bloqueio",
+    lines: [
+      count("Total de bloqueios", total(a.skills.bloqueio), total(b.skills.bloqueio)),
+      count("Pontos", a.skills.bloqueio.ponto, b.skills.bloqueio.ponto, "high"),
+      count("Certos (toque / bola em jogo)", a.skills.bloqueio.certo, b.skills.bloqueio.certo),
+      count("Erros", a.skills.bloqueio.erro, b.skills.bloqueio.erro, "low"),
+      percent("Aproveitamento", positive(a, "bloqueio"), positive(b, "bloqueio")),
+    ],
+  }
+  const totals: Group = {
+    title: "Resumo geral",
+    lines: [
+      count("TG · pontos feitos", a.tg, b.tg, "high"),
+      count("TP · ações positivas", a.tp, b.tp, "high"),
+      count("TE · erros", a.te, b.te, "low"),
+      percent("TGP · aproveitamento geral", computeTGP(a), computeTGP(b)),
+    ],
+  }
+
+  const defense: Group = {
+    title: "Defesa",
+    lines: [
+      count("Total de defesas", total(a.skills.defesa), total(b.skills.defesa)),
+      count("Defesa de ataque (AT)", a.defenses.AT, b.defenses.AT),
+      count("Defesa de contra-ataque (CO)", a.defenses.CO, b.defenses.CO),
+      count("Defesa de vôlei (VL)", a.defenses.VL, b.defenses.VL),
+      count("Erros", a.skills.defesa.erro, b.skills.defesa.erro, "low"),
+      percent("Aproveitamento", positive(a, "defesa"), positive(b, "defesa")),
+    ],
+  }
+  const setting: Group = {
+    title: "Levantamento",
+    lines: [
+      count("Total de levantamentos", total(a.skills.levantamento), total(b.skills.levantamento)),
+      count("Ponta (P)", a.settings.P, b.settings.P),
+      count("Meio (M)", a.settings.M, b.settings.M),
+      count("Oposto (O)", a.settings.O, b.settings.O),
+      count("Fundo (F)", a.settings.F, b.settings.F),
+      count("Segunda (S)", a.settings.S, b.settings.S),
+      count("Erros", a.skills.levantamento.erro, b.skills.levantamento.erro, "low"),
+      percent("Aproveitamento", positive(a, "levantamento"), positive(b, "levantamento")),
+    ],
+  }
+  const transition: Group = {
+    title: "Transição e rally (ganhos/total)",
+    lines: [
+      rallyLine("K1 · side-out direto", "K1", ra, rb),
+      rallyLine("K2 · defesa e contra-ataque", "K2", ra, rb),
+      rallyLine("K3 · transição (rally continua)", "K3", ra, rb),
+      rallyLine("Ponto direto (sem ataque)", "DIR", ra, rb),
+      ratioLine("Side-out (recebendo)", ra.sideOut, rb.sideOut),
+      ratioLine("Break point (sacando)", ra.breakPoint, rb.breakPoint),
+      percent("Rallies vencidos", ra.efficiency, rb.efficiency),
+      count("Maior rally (defesas)", ra.longest, rb.longest),
+    ],
+  }
+
+  return { left: [totals, attack, serve, pass, block], right: [defense, setting, transition] }
 }
 
 function lastTableY(doc: jsPDF, fallback: number) {
@@ -85,52 +205,84 @@ export async function exportObservePdf(match: ObserveMatch, records: ObserveReco
   const [{ jsPDF: JsPdf }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")])
   const doc = new JsPdf({ orientation: "landscape", unit: "mm", format: "a4" })
   const effective = effectiveRecords(records)
-  const sets = Array.from(new Set(records.map(r => r.set_number))).sort((a, b) => a - b)
   const names: Record<Side, string> = { A: match.team_a_name, B: match.team_b_name }
-  const teams: Record<Side, ObserveMatch["team_a"]> = { A: match.team_a, B: match.team_b }
+  const actionsOf = (side: Side) => effective.filter(r => r.side === side && r.collector === "action")
 
-  // Mesmo padrão do relatório de uma equipe: fundo branco, cabeçalho cinza-claro, total em azul-marinho e grade clara.
-  const tableBase = {
-    theme: "grid" as const,
-    margin: { left: MARGIN, right: MARGIN, top: TABLE_TOP, bottom: 16 },
-    headStyles: { fillColor: SOFT, textColor: INK, fontStyle: "bold" as const, fontSize: 7.5 },
-    footStyles: { fillColor: NAVY, textColor: WHITE, fontStyle: "bold" as const },
-    styles: { font: "helvetica", fontSize: 7.5, cellPadding: 1.6, textColor: INK, fillColor: WHITE, lineColor: GRID, lineWidth: 0.15, valign: "middle" as const },
-    showHead: "everyPage" as const,
-  }
-
-  // Relatório comparativo das duas equipes
+  // Relatório comparativo das duas equipes (3 páginas)
   drawComparativeReport(doc, match, records)
 
-  // Planilhas individuais: geral e, só quando há mais de um set, uma por set (com um único set seria a mesma planilha repetida)
-  const actionSets = Array.from(new Set(effective.filter(r => r.collector === "action").map(r => r.set_number))).sort((a, b) => a - b)
-  const sheetSets = actionSets.length > 1 ? [0, ...actionSets] : [0]
-  for (const side of ["A", "B"] as const) {
-    const team = teams[side]
-    for (const set of sheetSets) {
-      const actions = effective.filter(r => r.side === side && r.collector === "action" && (!set || r.set_number === set))
-      const perPlayer = team.players.map(player => ({ player, stats: playerStats(actions, player.number) }))
-      doc.addPage()
-      autoTable(doc, {
-        ...tableBase,
-        startY: TABLE_TOP,
-        head: [STAT_HEAD],
-        body: perPlayer.map(({ player, stats }) => statsRow(`#${player.number} ${player.name}`, stats)),
-        foot: [statsRow("Total da equipe", aggregate(perPlayer.map(p => p.stats)))],
-        showFoot: "lastPage",
-        columnStyles: { 0: { cellWidth: 48, fontStyle: "bold" } },
-        // Cada página da planilha (inclusive as de continuação) leva o mesmo cabeçalho do relatório.
-        didDrawPage: () => {
-          drawReportHeader(doc, "PLANILHA INDIVIDUAL DOS ATLETAS")
-          sectionTitle(doc, `Planilha individual — ${team.name}`, set ? `Set ${set}` : "Partida completa (todos os sets)")
-        },
+  // Uma única planilha comparativa: cada indicador mostra as duas equipes lado a lado, sem repetir por equipe ou por set.
+  const groups = buildGroups(
+    teamStats(actionsOf("A")),
+    teamStats(actionsOf("B")),
+    buildRallyData(records, "A", "all"),
+    buildRallyData(records, "B", "all"),
+  )
+
+  doc.addPage()
+  const tableWidth = (PAGE_WIDTH - MARGIN * 2 - COLUMN_GAP) / 2
+  const valueWidth = 34
+  const headed = new Set<number>()
+
+  const drawTable = (list: Group[], x: number) => {
+    const meta: Array<Line | null> = []
+    const body = list.flatMap(group => {
+      meta.push(null)
+      const title = { content: group.title.toUpperCase(), colSpan: 3, styles: { fillColor: SOFT, textColor: NAVY, fontStyle: "bold" as const } }
+      const rows = group.lines.map(line => {
+        meta.push(line)
+        return [line.label, line.a, line.b]
       })
-      doc.setFont("helvetica", "normal")
-      doc.setFontSize(7)
-      doc.setTextColor(...MUTED)
-      doc.text(LEGEND, MARGIN, lastTableY(doc, 100) + 6, { maxWidth: PAGE_WIDTH - MARGIN * 2 })
-    }
+      return [[title], ...rows]
+    })
+
+    autoTable(doc, {
+      theme: "grid",
+      startY: TABLE_TOP,
+      tableWidth,
+      margin: { left: x, right: PAGE_WIDTH - x - tableWidth, top: TABLE_TOP, bottom: 14 },
+      head: [[
+        { content: "Indicador", styles: { fillColor: NAVY, textColor: WHITE, halign: "left" as const } },
+        { content: names.A, styles: { fillColor: BLUE, textColor: WHITE, halign: "center" as const } },
+        { content: names.B, styles: { fillColor: ORANGE, textColor: WHITE, halign: "center" as const } },
+      ]],
+      body,
+      styles: { font: "helvetica", fontSize: 6.8, cellPadding: 0.9, textColor: INK, fillColor: WHITE, lineColor: GRID, lineWidth: 0.15, valign: "middle" },
+      headStyles: { fontStyle: "bold", fontSize: 7.2 },
+      columnStyles: {
+        0: { cellWidth: tableWidth - valueWidth * 2 },
+        1: { cellWidth: valueWidth, halign: "center" },
+        2: { cellWidth: valueWidth, halign: "center" },
+      },
+      didParseCell: data => {
+        if (data.section !== "body" || data.column.index === 0) return
+        const line = meta[data.row.index]
+        if (!line || !line.better || line.av === undefined || line.bv === undefined || line.av === line.bv) return
+        const aWins = line.better === "high" ? line.av > line.bv : line.av < line.bv
+        const winnerColumn = aWins ? 1 : 2
+        if (data.column.index !== winnerColumn) return
+        data.cell.styles.fontStyle = "bold"
+        data.cell.styles.textColor = aWins ? BLUE_TEXT : ORANGE_TEXT
+      },
+      didDrawPage: () => {
+        const page = doc.getCurrentPageInfo().pageNumber
+        if (headed.has(page)) return
+        headed.add(page)
+        drawReportHeader(doc, "PLANILHA COMPARATIVA DAS EQUIPES")
+        sectionTitle(doc, "Planilha comparativa das equipes", "Partida completa (todos os sets)")
+      },
+    })
   }
+
+  drawTable(groups.left, MARGIN)
+  const leftEnd = lastTableY(doc, TABLE_TOP)
+  drawTable(groups.right, MARGIN + tableWidth + COLUMN_GAP)
+  const rightEnd = lastTableY(doc, TABLE_TOP)
+
+  doc.setFont("helvetica", "normal")
+  doc.setFontSize(6.5)
+  doc.setTextColor(...MUTED)
+  doc.text(LEGEND, MARGIN, Math.min(Math.max(leftEnd, rightEnd) + 5, PAGE_HEIGHT - 14), { maxWidth: PAGE_WIDTH - MARGIN * 2 })
 
   const pages = doc.getNumberOfPages()
   for (let page = COMPARATIVE_PAGES + 1; page <= pages; page++) {
