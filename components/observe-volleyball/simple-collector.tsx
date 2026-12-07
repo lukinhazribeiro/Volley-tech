@@ -24,17 +24,15 @@ const choices: Array<{ skill: Skill; label: string; icon: typeof Volleyball; res
 const rivalSkills: Array<[Skill, string]> = [["saque", "Saque"], ["ataque", "Ataque"], ["bloqueio", "Bloqueio"]]
 const rivalResults: Array<[string, string]> = [["ponto", "Ponto"], ["erro", "Erro"]]
 
-type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void; onUndo: () => Promise<void> }
+type Props = { match: ObserveMatch; records: ObserveRecord[]; setNumber: number; save: (record: NewRecord) => Promise<boolean>; rotate: (side: Side, team: TeamConfig) => Promise<void>; busy: boolean; initialServer: Side; onInitialServerChange: (side: Side) => void; onUndo: () => Promise<void>; onReplaceLast: (record: NewRecord) => Promise<boolean> }
 
 const skillLabels: Record<string, string> = { ...Object.fromEntries(choices.map(c => [c.skill, c.label])), adversario: "Adversário" }
 const resultLabels: Record<string, string> = { certo: "Certo", ponto: "Ponto", erro: "Erro", AT: "Defesa de ataque", CO: "Cobertura", VL: "Volume" }
 
 // Modo simples: registra a equipe observada por fundamento e resultado, sem escolher atleta, e o saque, o ataque, o bloqueio, os pontos e os erros do adversário. A quadra mostra o rodízio só para referência visual.
-export function SimpleCollector({ match, records, setNumber, save, rotate, busy, initialServer, onInitialServerChange, onUndo }: Props) {
+export function SimpleCollector({ match, records, setNumber, save, rotate, busy, initialServer, onInitialServerChange, onUndo, onReplaceLast }: Props) {
   const [editing, setEditing] = useState<{ side: Side; team: TeamConfig } | null>(null)
   const [mySide, setMySide] = useState<Side>("A")
-  const [rivalSkill, setRivalSkill] = useState<Skill | null>(null)
-  const [rivalResult, setRivalResult] = useState<string | null>(null)
   const rival: Side = mySide === "A" ? "B" : "A"
   const name = (side: Side) => (side === "A" ? match.team_a_name : match.team_b_name)
   const score = matchScore(records, setNumber, match.score_adjustments)
@@ -43,21 +41,29 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
   const lastAction = setActions.at(-1)
   const lastLabel = lastAction ? `${name(lastAction.side)} · ${skillLabels[lastAction.skill] ?? lastAction.skill} · ${lastAction.result ? (resultLabels[lastAction.result] ?? lastAction.result) : "sem resultado"}` : "nenhum registro neste set"
 
-  async function record(skill: Skill, side: Side, result: string) {
-    const last = setActions.at(-1)
-    const defenseType = last?.skill === "bloqueio" ? "CO" : last?.skill === "ataque" && last.side !== side ? "AT" : "VL"
+  function buildRow(skill: Skill, side: Side, result: string, previous: ObserveRecord | undefined) {
+    const defenseType = previous?.skill === "bloqueio" ? "CO" : previous?.skill === "ataque" && previous.side !== side ? "AT" : "VL"
     const isDefense = skill === "defesa"
-    const row = { match_id: match.id, collector: "action" as const, side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: isDefense && result === "auto" ? defenseType : result, origin: null, destination: null, detail: isDefense ? defenseType : null }
+    return { match_id: match.id, collector: "action" as const, side, set_number: setNumber, skill, player_number: null, player_name: null, position: null, result: isDefense && result === "auto" ? defenseType : result, origin: null, destination: null, detail: isDefense ? defenseType : null }
+  }
+
+  async function record(skill: Skill, side: Side, result: string) {
+    const row = buildRow(skill, side, result, setActions.at(-1))
     const gained = serveGainedBy(records, [...records, row], setNumber, initialServer)
     const ok = await save(row)
     if (ok && gained) await rotate(gained, rotateTeamClockwise(gained === "A" ? match.team_a : match.team_b))
   }
 
-  async function recordRival() {
-    if (rivalSkill) await record(rivalSkill, rival, rivalResult ?? "certo")
-    else if (rivalResult) await record("adversario", rival, rivalResult)
-    setRivalSkill(null)
-    setRivalResult(null)
+  // O último registro do adversário só como "certo" pode ser trocado por ponto ou erro, sem apagar e refazer à mão.
+  const convertible = lastAction && lastAction.side === rival && lastAction.result === "certo" && rivalSkills.some(([skill]) => skill === lastAction.skill) ? lastAction : null
+
+  async function recordRivalResult(result: string) {
+    if (!convertible) { await record("adversario", rival, result); return }
+    const rest = records.filter(r => r.id !== convertible.id)
+    const row = buildRow(convertible.skill, rival, result, setActions.at(-2))
+    const gained = serveGainedBy(rest, [...rest, row], setNumber, initialServer)
+    const ok = await onReplaceLast(row)
+    if (ok && gained) await rotate(gained, rotateTeamClockwise(gained === "A" ? match.team_a : match.team_b))
   }
 
   return <div className="obs-action">
@@ -82,11 +88,11 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
     </div>
     <div className="obs-action-rows">
       {choices.map(row => <div key={row.skill} className="obs-action-row"><div className="obs-action-label"><span><row.icon size={27} aria-hidden="true" /></span><strong>{row.label}</strong></div><div className="obs-action-results">{row.results.map(([value, label]) => <button type="button" key={value} className="obs-result" disabled={busy} onClick={() => void record(row.skill, mySide, value)}>{label}</button>)}</div></div>)}
-      <div className="obs-action-row"><div className="obs-action-label"><span><Users size={27} aria-hidden="true" /></span><strong>Adversário ({name(rival)})</strong></div><div className="obs-action-results">
-        {rivalSkills.map(([skill, label]) => <button type="button" key={skill} className={`obs-result${rivalSkill === skill ? " on" : ""}`} aria-pressed={rivalSkill === skill} disabled={busy} onClick={() => setRivalSkill(rivalSkill === skill ? null : skill)}>{label}</button>)}
-        {rivalResults.map(([result, label]) => <button type="button" key={result} className={`obs-result${rivalResult === result ? " on" : ""}`} aria-pressed={rivalResult === result} disabled={busy} onClick={() => setRivalResult(rivalResult === result ? null : result)}>{label}</button>)}
-        <button type="button" className="obs-result obs-confirm" disabled={busy || (!rivalSkill && !rivalResult)} onClick={() => void recordRival()}>OK</button>
+      <div className="obs-action-row"><div className="obs-action-label"><span><Users size={27} aria-hidden="true" /></span><strong>Adversário ({name(rival)})</strong></div><div className="obs-action-results obs-rival-results">
+        <div className="obs-rival-group" role="group" aria-label="Ação do adversário (registra como certo)">{rivalSkills.map(([skill, label]) => <button type="button" key={skill} className="obs-result" disabled={busy} onClick={() => void record(skill, rival, "certo")}>{label}</button>)}</div>
+        <div className="obs-rival-group obs-rival-outcome" role="group" aria-label={convertible ? `Resultado: altera ${skillLabels[convertible.skill]} do adversário` : "Resultado do adversário"}>{rivalResults.map(([result, label]) => <button type="button" key={result} className={`obs-result obs-result-${result}`} disabled={busy} onClick={() => void recordRivalResult(result)}>{label}</button>)}</div>
       </div></div>
+      <p className="muted text-xs">Adversário: toque em Saque, Ataque ou Bloqueio para registrar a ação. Em seguida, Ponto ou Erro altera esse mesmo registro. Ponto ou Erro sozinho registra direto.</p>
     </div>
   </div>
 }
