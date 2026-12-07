@@ -54,6 +54,14 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
     return makeRow("levantamento", side, "certo", "auto", player ? { number: player.number, name: player.name } : null, player && position ? position : null)
   }
 
+  // Passe seguido de passe da outra equipe (A depois de B ou B depois de A, também depois de uma defesa): a bola passou direto sem ataque.
+  // O primeiro toque vira ataque de bola de graça (BG) da equipe que passou e o segundo vira defesa de volume (VL) da equipe que respondeu.
+  function volumeChain(previous: ObserveRecord | undefined, side: Side, result: string): NewRecord[] | null {
+    const open = previous && previous.result !== "ponto" && previous.result !== "erro" ? previous : undefined
+    if (!open || open.side === side || !setterFeeders.includes(open.skill)) return null
+    return [makeRow("ataque", open.side, "certo", "BG"), makeRow("defesa", side, result === "erro" ? "erro" : "VL", "VL")]
+  }
+
   // Passe do adversário: o que ele significa depende da jogada anterior.
   function rivalPasseRows(previous: ObserveRecord | undefined): NewRecord[] {
     const open = previous && previous.result !== "ponto" && previous.result !== "erro" ? previous : undefined
@@ -62,7 +70,6 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
     if (open.side === rival) return [open.skill === "bloqueio" ? defense("CO") : makeRow("passe", rival, "certo")]
     if (open.skill === "ataque") return [defense("AT")]
     if (open.skill === "bloqueio") return [defense("CO")]
-    if (open.skill === "passe" || open.skill === "defesa") return [makeRow("ataque", open.side, "certo", "BG"), defense("VL")]
     return [makeRow("passe", rival, "certo")]
   }
 
@@ -92,7 +99,9 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
       return
     }
     if (skill === "ataque" && previous && previous.side === side && previous.result !== "erro" && previous.result !== "ponto" && setterFeeders.includes(previous.skill)) rows.push(setting(side))
-    if (skill === "passe" && side === rival && result === "certo") rows.push(...rivalPasseRows(previous))
+    const chain = skill === "passe" ? volumeChain(previous, side, result) : null
+    if (chain) rows.push(...chain)
+    else if (skill === "passe" && side === rival && result === "certo") rows.push(...rivalPasseRows(previous))
     else rows.push(buildRow(skill, side, result, previous))
     const gained = serveGainedBy(records, [...records, ...rows] as ObserveRecord[], setNumber, initialServer)
     for (const row of rows) if (!(await save(row))) return
@@ -139,7 +148,7 @@ export function SimpleCollector({ match, records, setNumber, save, rotate, busy,
         <div className="obs-rival-group" role="group" aria-label="Ação do adversário (registra como certo)">{rivalSkills.map(([skill, label]) => <button type="button" key={skill} className="obs-result" disabled={busy} onClick={() => void record(skill, rival, "certo")}>{label}</button>)}</div>
         <div className="obs-rival-group obs-rival-outcome" role="group" aria-label={convertible ? `Resultado: altera ${skillLabels[convertible.skill]} do adversário` : "Resultado do adversário"}>{rivalResults.map(([result, label]) => <button type="button" key={result} className={`obs-result obs-result-${result}`} disabled={busy || (passiveTouch && result === "ponto")} onClick={() => void recordRivalResult(result)}>{label}</button>)}</div>
       </div></div>
-      <p className="muted text-xs">Adversário: toque em Saque, Ataque, Bloqueio ou Passe para registrar a ação. Em seguida, Ponto ou Erro altera esse mesmo registro. Passe depois do saque vale passe certo; depois de ataque ou bloqueio vira defesa de ataque ou cobertura; depois de outro passe ou defesa vira defesa de volume com bola de graça no ataque. Ataque depois de passe ou defesa da mesma equipe registra o levantamento do levantador em quadra. Levantamento lançado na barra normal logo depois de um passe ou defesa do adversário conta para o adversário, e o aviso ao lado de Levantamento mostra a equipe que vai receber o registro.</p>
+      <p className="muted text-xs">Adversário: toque em Saque, Ataque, Bloqueio ou Passe para registrar a ação. Em seguida, Ponto ou Erro altera esse mesmo registro. Passe depois do saque vale passe certo; depois de ataque ou bloqueio vira defesa de ataque ou cobertura; passe de uma equipe seguido de passe da outra (A depois de B ou B depois de A, nas duas barras) vira defesa de volume para quem respondeu e bola de graça no ataque de quem passou antes. Ataque depois de passe ou defesa da mesma equipe registra o levantamento do levantador em quadra. Levantamento lançado na barra normal logo depois de um passe ou defesa do adversário conta para o adversário, e o aviso ao lado de Levantamento mostra a equipe que vai receber o registro.</p>
     </div>
   </div>
 }

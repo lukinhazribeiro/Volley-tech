@@ -2,7 +2,7 @@ import type { TeamConfig } from "../video-scout/match"
 import type { Posicao } from "../video-scout/types"
 import type { ObserveRecord, RecordFix, Side } from "./data"
 
-type ServeRecord = Pick<ObserveRecord, "collector" | "set_number" | "skill" | "result" | "side">
+type ServeRecord = Pick<ObserveRecord, "collector" | "set_number" | "skill" | "result" | "side"> & { detail?: string | null }
 
 export function currentServingSide(records: ServeRecord[], setNumber: number, initial: Side): Side {
   let side = initial
@@ -38,10 +38,11 @@ function rallyGroups<T extends { result: string | null }>(actions: T[]): T[][] {
 }
 
 // Ataques menos levantamentos de cada equipe no rally: valor positivo = ataque que ficou sem levantamento registrado.
-function settingBalance(group: Array<Pick<ObserveRecord, "skill" | "side">>): Record<Side, number> {
+// Bola de graça (BG) é um ataque sem levantamento por definição e não entra na conta.
+function settingBalance(group: Array<Pick<ObserveRecord, "skill" | "side"> & { detail?: string | null }>): Record<Side, number> {
   const balance: Record<Side, number> = { A: 0, B: 0 }
   for (const record of group) {
-    if (record.skill === "ataque") balance[record.side]++
+    if (record.skill === "ataque" && record.detail !== "BG") balance[record.side]++
     if (record.skill === "levantamento") balance[record.side]--
   }
   return balance
