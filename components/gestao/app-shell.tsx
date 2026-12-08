@@ -161,7 +161,7 @@ export function AppShell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex flex-col gap-4 border-b border-border bg-background/80 px-4 py-4 backdrop-blur-md md:flex-row md:items-center md:justify-between md:px-8">
+        <header className="sticky top-0 z-20 flex flex-col gap-4 border-b-[3px] border-primary bg-background/90 px-4 py-4 backdrop-blur-md md:flex-row md:items-center md:justify-between md:px-8">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
@@ -178,7 +178,7 @@ export function AppShell({
               {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
             </button>
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-balance">{title}</h1>
+              <h1 className="vt-heading text-balance text-2xl font-black">{title}</h1>
               {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
             </div>
           </div>

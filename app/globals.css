@@ -138,60 +138,62 @@
 .gestao-theme {
   color-scheme: dark;
   --radius: 0.85rem;
-  --font-sans: var(--font-inter), 'Inter Fallback', sans-serif;
 
-  --background: oklch(0.17 0.03 255);
-  --foreground: oklch(0.97 0.005 250);
-  --card: oklch(0.21 0.035 258);
-  --card-foreground: oklch(0.97 0.005 250);
-  --popover: oklch(0.21 0.035 258);
-  --popover-foreground: oklch(0.97 0.005 250);
-  --primary: oklch(0.7 0.19 47);
-  --primary-foreground: oklch(0.17 0.03 255);
-  --secondary: oklch(0.27 0.04 258);
-  --secondary-foreground: oklch(0.97 0.005 250);
-  --muted: oklch(0.27 0.04 258);
-  --muted-foreground: oklch(0.7 0.02 255);
-  --accent: oklch(0.7 0.19 47);
-  --accent-foreground: oklch(0.17 0.03 255);
+  /* Identidade Volley Tech — mesma paleta do Observe Volleyball */
+  --background: #061629;
+  --foreground: #f6f8fc;
+  --card: #10263b;
+  --card-foreground: #f6f8fc;
+  --popover: #10263b;
+  --popover-foreground: #f6f8fc;
+  --primary: #ff8a00;
+  --primary-foreground: #061629;
+  --secondary: #0b2038;
+  --secondary-foreground: #f6f8fc;
+  --muted: #0b2038;
+  --muted-foreground: #b4c4d1;
+  --accent: #ff8a00;
+  --accent-foreground: #061629;
   --destructive: oklch(0.63 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
-  --success: oklch(0.72 0.19 150);
-  --success-foreground: oklch(0.17 0.03 255);
-  --warning: oklch(0.78 0.16 75);
-  --info: oklch(0.65 0.16 250);
-  --border: oklch(0.3 0.035 258 / 60%);
-  --input: oklch(0.3 0.035 258);
-  --ring: oklch(0.7 0.19 47);
-  --chart-1: oklch(0.7 0.19 47);
-  --chart-2: oklch(0.72 0.19 150);
-  --chart-3: oklch(0.65 0.16 250);
+  --success: #34d399;
+  --success-foreground: #061629;
+  --warning: #fbbf24;
+  --info: #2494e8;
+  --border: #375069;
+  --input: #375069;
+  --ring: #ff8a00;
+  --chart-1: #ff8a00;
+  --chart-2: #34d399;
+  --chart-3: #2494e8;
   --chart-4: oklch(0.63 0.22 25);
-  --chart-5: oklch(0.62 0.19 300);
-  --sidebar: oklch(0.14 0.03 258);
-  --sidebar-foreground: oklch(0.85 0.02 255);
-  --sidebar-primary: oklch(0.7 0.19 47);
-  --sidebar-primary-foreground: oklch(0.17 0.03 255);
-  --sidebar-accent: oklch(0.24 0.04 258);
-  --sidebar-accent-foreground: oklch(0.97 0.005 250);
-  --sidebar-border: oklch(0.3 0.035 258 / 50%);
-  --sidebar-ring: oklch(0.7 0.19 47);
+  --chart-5: #b4c4d1;
+  --sidebar: #040f1e;
+  --sidebar-foreground: #d5dfe8;
+  --sidebar-primary: #ff8a00;
+  --sidebar-primary-foreground: #061629;
+  --sidebar-accent: #10263b;
+  --sidebar-accent-foreground: #f6f8fc;
+  --sidebar-border: #375069;
+  --sidebar-ring: #ff8a00;
 
   background-color: var(--background);
   color: var(--foreground);
 }
 
 /* ===== Hub theme (scoped — does not affect the isolated sub-apps) ===== */
+/* Identidade Volley Tech — mesma paleta do Observe Volleyball */
 .hub-theme {
-  --hub-bg: oklch(0.16 0.01 260);
-  --hub-bg-deep: oklch(0.12 0.012 260);
-  --hub-surface: oklch(0.21 0.012 260);
-  --hub-border: oklch(1 0 0 / 8%);
-  --hub-border-strong: oklch(1 0 0 / 14%);
-  --hub-text: oklch(0.97 0 0);
-  --hub-muted: oklch(0.7 0.01 260);
-  --hub-accent: oklch(0.72 0.18 45);
-  --hub-accent-soft: oklch(0.72 0.18 45 / 14%);
+  --hub-bg: #061629;
+  --hub-bg-deep: #040f1e;
+  --hub-surface: #10263b;
+  --hub-border: #243b52;
+  --hub-border-strong: #375069;
+  --hub-text: #f6f8fc;
+  --hub-muted: #b4c4d1;
+  --hub-accent: #ff8a00;
+  --hub-accent-soft: rgb(255 138 0 / 14%);
+  --hub-blue: #2494e8;
 }
 
 .hub-grid {
@@ -390,16 +392,15 @@
   .group:hover .hub-sheen { display: none; }
 }
 
-/* ===================== Volley Hub — tema escuro de inteligência ===================== */
-.hub-theme {
-  --hub-bg: oklch(0.17 0.02 260);
-  --hub-bg-deep: oklch(0.13 0.02 260);
-  --hub-surface: oklch(0.21 0.02 260);
-  --hub-border: oklch(0.30 0.02 260);
-  --hub-text: oklch(0.97 0.005 260);
-  --hub-muted: oklch(0.70 0.015 260);
-  --hub-accent: oklch(0.68 0.18 40);
+.hub-theme ::selection,
+.gestao-theme ::selection {
+  background: rgb(255 138 0 / 30%);
 }
-.hub-theme ::selection {
-  background: oklch(0.68 0.18 40 / 30%);
+
+/* Cabeçalho de seção padrão Volley Tech (Observe): caixa alta, itálico, forte */
+.vt-heading {
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
 }

@@ -300,7 +300,7 @@ export function ImportWizard({
                           <span
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${
                               checked
-                                ? "border-[var(--hub-accent)] bg-[var(--hub-accent)] text-black"
+                                ? "border-[var(--hub-accent)] bg-[var(--hub-accent)] text-[var(--hub-bg)]"
                                 : "border-[var(--hub-border)]"
                             }`}
                           >
@@ -332,7 +332,7 @@ export function ImportWizard({
                   <button
                     onClick={handleContinueFromPick}
                     disabled={selectedIds.size === 0}
-                    className="rounded-lg bg-[var(--hub-accent)] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="rounded-lg bg-[var(--hub-accent)] px-4 py-2 text-sm font-semibold text-[var(--hub-bg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Continuar ({selectedIds.size})
                   </button>
@@ -360,7 +360,7 @@ export function ImportWizard({
             />
             <button
               onClick={() => fileRef.current?.click()}
-              className="rounded-lg bg-[var(--hub-accent)] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90"
+              className="rounded-lg bg-[var(--hub-accent)] px-4 py-2 text-sm font-semibold text-[var(--hub-bg)] transition-opacity hover:opacity-90"
             >
               Escolher arquivo .vha
             </button>
@@ -431,7 +431,7 @@ export function ImportWizard({
               <button
                 onClick={handleConfirmLocal}
                 disabled={pendingAmbiguous}
-                className="rounded-lg bg-[var(--hub-accent)] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-lg bg-[var(--hub-accent)] px-4 py-2 text-sm font-semibold text-[var(--hub-bg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Confirmar e importar
               </button>
@@ -451,7 +451,7 @@ export function ImportWizard({
             <p className="mt-1 text-sm text-[var(--hub-muted)]">{summary}</p>
             <button
               onClick={onDone}
-              className="mt-5 rounded-lg bg-[var(--hub-accent)] px-4 py-2 text-sm font-semibold text-black transition-opacity hover:opacity-90"
+              className="mt-5 rounded-lg bg-[var(--hub-accent)] px-4 py-2 text-sm font-semibold text-[var(--hub-bg)] transition-opacity hover:opacity-90"
             >
               Concluir
             </button>

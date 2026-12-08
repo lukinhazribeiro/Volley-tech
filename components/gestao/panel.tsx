@@ -16,13 +16,13 @@ export function Panel({
   return (
     <section
       className={cn(
-        "rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20",
+        "rounded-2xl border border-border bg-card p-5 shadow-sm shadow-black/20",
         className,
       )}
     >
       {(title || action) && (
-        <div className="mb-4 flex items-center justify-between gap-2">
-          {title && <h2 className="text-base font-bold tracking-tight">{title}</h2>}
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-border pb-3">
+          {title && <h2 className="vt-heading text-[15px] tracking-wide">{title}</h2>}
           {action}
         </div>
       )}

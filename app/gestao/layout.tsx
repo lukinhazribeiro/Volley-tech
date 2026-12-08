@@ -1,9 +1,6 @@
 import type { Metadata } from "next"
-import { Inter } from "next/font/google"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 
 export const metadata: Metadata = {
   title: "Voley Tech — Gestão de Clube",
@@ -26,5 +23,5 @@ export default async function GestaoLayout({
     redirect("/")
   }
 
-  return <div className={`gestao-theme font-sans ${inter.variable}`}>{children}</div>
+  return <div className="gestao-theme font-sans">{children}</div>
 }

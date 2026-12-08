@@ -145,7 +145,7 @@ export function HubSidebar() {
             href="/"
             className={`mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               isActive("/", true)
-                ? "bg-[var(--hub-accent)] text-black"
+                ? "bg-[var(--hub-accent)] text-[var(--hub-bg)]"
                 : "text-[var(--hub-muted)] hover:bg-[var(--hub-surface)] hover:text-[var(--hub-text)]"
             }`}
           >
@@ -185,7 +185,7 @@ export function HubSidebar() {
                 href={item.href}
                 className={`mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
                   active
-                    ? "bg-[var(--hub-accent)] text-black font-medium"
+                    ? "bg-[var(--hub-accent)] font-bold text-[var(--hub-bg)]"
                     : "text-[var(--hub-muted)] hover:bg-[var(--hub-surface)] hover:text-[var(--hub-text)]"
                 }`}
               >

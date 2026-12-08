@@ -304,7 +304,7 @@ function IdentityStrip({
             onClick={() => setSource("sync")}
             disabled={busy || !linked}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
-              syncing ? "bg-[var(--hub-accent)] text-black" : "text-[var(--hub-muted)] hover:text-[var(--hub-text)]"
+              syncing ? "bg-[var(--hub-accent)] text-[var(--hub-bg)]" : "text-[var(--hub-muted)] hover:text-[var(--hub-text)]"
             }`}
           >
             <RefreshCw className="size-3.5" /> Sincronizar Gestão
@@ -315,7 +315,7 @@ function IdentityStrip({
             disabled={busy}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
               source === "manual" || !linked
-                ? "bg-[var(--hub-accent)] text-black"
+                ? "bg-[var(--hub-accent)] text-[var(--hub-bg)]"
                 : "text-[var(--hub-muted)] hover:text-[var(--hub-text)]"
             }`}
           >
