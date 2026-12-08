@@ -20,7 +20,7 @@ export function MensalidadeActions({ id, pago }: { id: number; pago: boolean }) 
     <button
       onClick={() => start(() => registrarPagamento(id).then(() => {}))}
       disabled={pending}
-      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--success)] px-3 py-1.5 text-xs font-semibold text-white transition-transform hover:scale-[1.03] disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--success)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
     >
       {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
       Registrar pagamento

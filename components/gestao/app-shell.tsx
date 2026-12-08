@@ -67,11 +67,11 @@ export function AppShell({
             onClick={() => setMobileOpen(false)}
             title={compact ? item.label : undefined}
             className={cn(
-              "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all",
+              "group flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors",
               compact && "justify-center px-0",
               active
-                ? "bg-primary text-primary-foreground font-semibold shadow-md shadow-primary/25"
-                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                ? "border-primary bg-primary font-extrabold italic text-primary-foreground"
+                : "border-transparent font-bold text-sidebar-foreground/80 hover:border-primary hover:bg-sidebar-accent hover:text-sidebar-foreground",
             )}
           >
             <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -108,10 +108,10 @@ export function AppShell({
       />
       {!compact && (
         <div className="leading-tight">
-          <p className="text-lg font-extrabold tracking-tight text-sidebar-foreground">
+          <p className="text-lg font-black italic tracking-tight text-sidebar-foreground">
             VOLLEY<span className="text-primary">TECH</span>
           </p>
-          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Gestão de Clube</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.08em] text-primary">Gestão de Clube</p>
         </div>
       )}
     </div>
@@ -129,8 +129,8 @@ export function AppShell({
         <Brand compact={collapsed} />
         <NavList compact={collapsed} />
         {!collapsed && (
-          <div className="m-3 overflow-hidden rounded-xl border border-sidebar-border bg-gradient-to-br from-sidebar-accent to-sidebar p-4">
-            <p className="text-sm font-extrabold leading-tight text-sidebar-foreground">
+          <div className="m-3 overflow-hidden rounded-xl border border-sidebar-border border-t-4 border-t-primary bg-gradient-to-br from-sidebar-accent to-sidebar p-4">
+            <p className="text-sm font-black italic leading-tight text-sidebar-foreground">
               DOMINE O JOGO,
               <br />
               <span className="text-primary">GERENCIE O FUTURO!</span>
@@ -161,7 +161,7 @@ export function AppShell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex flex-col gap-4 border-b-[3px] border-primary bg-background/90 px-4 py-4 backdrop-blur-md md:flex-row md:items-center md:justify-between md:px-8">
+        <header className="sticky top-0 z-20 flex flex-col gap-4 border-b border-border bg-background/90 px-4 py-4 backdrop-blur-md md:flex-row md:items-center md:justify-between md:px-8">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
@@ -178,7 +178,8 @@ export function AppShell({
               {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
             </button>
             <div>
-              <h1 className="vt-heading text-balance text-2xl font-black">{title}</h1>
+              <span className="block text-xs font-black uppercase tracking-[0.08em] text-primary">Volley Tech · Gestão</span>
+              <h1 className="vt-heading text-balance text-xl font-black md:text-2xl">{title}</h1>
               {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
             </div>
           </div>
@@ -189,7 +190,7 @@ export function AppShell({
               <input
                 type="search"
                 placeholder="Buscar por atleta, turma, CPF..."
-                className="w-full rounded-full border border-border bg-card py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full rounded-lg border border-border bg-background py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
 
@@ -251,7 +252,7 @@ export function AppShell({
 
             <Link
               href="/"
-              className="flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary hover:bg-secondary"
+              className="flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm font-bold text-foreground transition-colors hover:border-primary"
             >
               <ArrowLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Voltar à Hub</span>

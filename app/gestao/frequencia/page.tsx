@@ -61,12 +61,12 @@ export default async function FrequenciaPage({
       </div>
 
       {semDados ? (
-        <div className="rounded-2xl border border-border bg-card py-16 text-center text-muted-foreground">
+        <div className="rounded-xl border border-border bg-card py-16 text-center text-muted-foreground">
           Ainda não há chamadas registradas. Faça um check-in para gerar as estatísticas de frequência.
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-border bg-card p-5">
+          <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-2 text-lg font-bold">Frequência por Turma</h2>
             <div className="divide-y divide-border">
               {porTurma.map((t) => (
@@ -75,7 +75,7 @@ export default async function FrequenciaPage({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-border bg-card p-5">
+          <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-2 text-lg font-bold">Frequência por Categoria</h2>
             <div className="divide-y divide-border">
               {porCategoria.map((c) => (
@@ -84,7 +84,7 @@ export default async function FrequenciaPage({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-border bg-card p-5 lg:col-span-2">
+          <section className="rounded-xl border border-border bg-card p-5 lg:col-span-2">
             <h2 className="mb-2 text-lg font-bold">Frequência Individual</h2>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-sm">

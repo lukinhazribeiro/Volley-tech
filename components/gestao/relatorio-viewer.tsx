@@ -165,13 +165,13 @@ export function RelatorioViewer({
         })}
         <button
           onClick={() => window.print()}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/25 transition-transform hover:scale-[1.02]"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"
         >
           <Printer className="h-4 w-4" /> Exportar em PDF
         </button>
       </aside>
 
-      <section className="rounded-2xl border border-border bg-card p-6 print:border-0">
+      <section className="rounded-xl border border-border bg-card p-6 print:border-0">
         {/* Cabeçalho com a logo — visível também no PDF impresso */}
         <header className="mb-5 flex items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex items-center gap-3">
@@ -435,7 +435,7 @@ function RelBalanco({
     <div className="space-y-6">
       {/* KPIs modernos */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-success/20 bg-success/5 p-5">
+        <div className="rounded-xl border border-success/20 bg-success/5 p-5">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-muted-foreground">Receita total</span>
             <TrendingUp className="h-5 w-5 text-success" />
@@ -443,7 +443,7 @@ function RelBalanco({
           <p className="mt-2 text-2xl font-bold text-success">{brl(balanco.totalReceita)}</p>
           <p className="text-xs text-muted-foreground">Mensalidades recebidas em {balanco.ano}</p>
         </div>
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-5">
+        <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-5">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-muted-foreground">Despesa total</span>
             <TrendingDown className="h-5 w-5 text-destructive" />
@@ -452,7 +452,7 @@ function RelBalanco({
           <p className="text-xs text-muted-foreground">Despesas lançadas em {balanco.ano}</p>
         </div>
         <div
-          className={`rounded-2xl border p-5 ${
+          className={`rounded-xl border p-5 ${
             balanco.resultado >= 0 ? "border-primary/20 bg-primary/5" : "border-warning/20 bg-warning/5"
           }`}
         >

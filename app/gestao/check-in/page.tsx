@@ -10,7 +10,7 @@ export default async function CheckinPage() {
   return (
     <AppShell title="Check-in" subtitle="Lista de chamada por turma">
       {turmas.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card py-16 text-center text-muted-foreground">
+        <div className="rounded-xl border border-border bg-card py-16 text-center text-muted-foreground">
           Cadastre uma turma e vincule atletas para iniciar a chamada.
         </div>
       ) : (

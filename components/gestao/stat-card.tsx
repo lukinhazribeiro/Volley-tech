@@ -72,18 +72,21 @@ export function StatCard({
   const chartData = data.map((v, i) => ({ i, v }))
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20 transition-all hover:border-primary/40 hover:shadow-primary/10">
+    <div
+      className="group relative overflow-hidden rounded-xl border border-border border-t-4 bg-card p-4 transition-transform hover:-translate-y-0.5"
+      style={{ borderTopColor: color }}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span
-            className="flex h-11 w-11 items-center justify-center rounded-xl"
-            style={{ backgroundColor: `color-mix(in oklch, ${color} 18%, transparent)`, color }}
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white"
+            style={{ background: `linear-gradient(135deg, color-mix(in oklch, ${color} 70%, white), ${color})` }}
           >
             <Icon className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-sm text-muted-foreground">{title}</p>
-            <p className="mt-1 text-2xl font-extrabold tracking-tight">{value}</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{title}</p>
+            <p className="mt-1 text-2xl font-black italic tracking-tight">{value}</p>
             {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
           </div>
         </div>

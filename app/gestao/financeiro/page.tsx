@@ -27,15 +27,15 @@ export default async function FinanceiroPage({
   return (
     <AppShell title="Financeiro" subtitle="Mensalidades, pagamentos e inadimplência">
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="rounded-xl border border-border bg-card p-5">
           <div className="flex items-center gap-2 text-sm text-muted-foreground"><TrendingUp className="h-4 w-4 text-success" /> Recebido</div>
           <p className="mt-1 text-2xl font-bold text-success">{brl(resumo.recebido)}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="rounded-xl border border-border bg-card p-5">
           <div className="flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="h-4 w-4 text-warning" /> Pendente</div>
           <p className="mt-1 text-2xl font-bold text-warning">{brl(resumo.pendente)}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-card p-5">
+        <div className="rounded-xl border border-border bg-card p-5">
           <div className="flex items-center gap-2 text-sm text-muted-foreground"><AlertCircle className="h-4 w-4 text-primary" /> Registros</div>
           <p className="mt-1 text-2xl font-bold">{resumo.pagos}/{resumo.totalReg} pagos</p>
         </div>

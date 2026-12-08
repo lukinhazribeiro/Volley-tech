@@ -12,8 +12,8 @@ const recursos = [
 export default function ComunicacoesPage() {
   return (
     <AppShell title="Comunicações" subtitle="Central de mensagens do clube">
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-border bg-card py-12 text-center">
-        <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+      <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-border bg-card py-12 text-center">
+        <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary/15 text-primary">
           <MessageSquare className="h-8 w-8" />
         </span>
         <div>
@@ -29,7 +29,7 @@ export default function ComunicacoesPage() {
         {recursos.map((r) => {
           const Icon = r.icon
           return (
-            <div key={r.titulo} className="rounded-2xl border border-border bg-card p-5">
+            <div key={r.titulo} className="rounded-xl border border-border bg-card p-5">
               <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-primary">
                 <Icon className="h-5 w-5" />
               </span>

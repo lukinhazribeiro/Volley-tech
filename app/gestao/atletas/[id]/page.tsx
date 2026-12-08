@@ -46,7 +46,7 @@ export default async function AtletaDetailPage({ params }: { params: Promise<{ i
           </Link>
           <Link
             href={`/gestao/atletas/${atletaId}/editar`}
-            className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25"
+            className="flex items-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2.5 text-sm font-extrabold text-primary-foreground"
           >
             <Pencil className="h-4 w-4" /> Editar
           </Link>
@@ -58,7 +58,7 @@ export default async function AtletaDetailPage({ params }: { params: Promise<{ i
         <div className="space-y-4">
           <Panel>
             <div className="flex flex-col items-center gap-3 text-center">
-              <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-primary/15 text-2xl font-extrabold text-primary">
+              <span className="flex h-20 w-20 items-center justify-center rounded-xl bg-primary/15 text-2xl font-extrabold text-primary">
                 {initials(a.nome)}
               </span>
               <div>

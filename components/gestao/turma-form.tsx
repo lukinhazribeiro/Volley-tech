@@ -54,7 +54,7 @@ export function TurmaForm({
         <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">{error}</p>
       )}
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20">
+      <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="mb-4 text-base font-bold">Dados da turma</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -89,7 +89,7 @@ export function TurmaForm({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20">
+      <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="mb-4 text-base font-bold">Financeiro</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
@@ -108,7 +108,7 @@ export function TurmaForm({
         <button type="button" onClick={() => router.back()} className="rounded-lg border border-border bg-secondary px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted">
           Cancelar
         </button>
-        <button type="submit" disabled={pending} className="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:scale-[1.02] disabled:opacity-60">
+        <button type="submit" disabled={pending} className="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {initial?.id ? "Salvar alterações" : "Criar turma"}
         </button>
