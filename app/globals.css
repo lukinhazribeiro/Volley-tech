@@ -181,6 +181,12 @@
   color: var(--foreground);
 }
 
+/* Evita a faixa branca do body/html aparecendo em overscroll ou abaixo do conteúdo */
+html:has(.gestao-theme),
+body:has(.gestao-theme) {
+  background-color: #061629;
+}
+
 /* ===== Hub theme (scoped — does not affect the isolated sub-apps) ===== */
 /* Identidade Volley Tech — mesma paleta do Observe Volleyball */
 .hub-theme {

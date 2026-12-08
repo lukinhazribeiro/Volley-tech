@@ -36,12 +36,15 @@ import {
   getAniversariantesDoMes,
 } from "@/lib/gestao/queries/dashboard"
 import { sincronizarMensalidades } from "@/app/gestao/actions/financeiro"
+import { cn } from "@/lib/utils"
+
+// Linha de lista no padrão do Observe/Hub: borda, cantos 8px e destaque laranja no hover
+const LIST_ROW =
+  "flex items-center gap-3 rounded-lg border border-border bg-background/40 px-3 py-2.5 transition-colors hover:border-primary"
 
 export const dynamic = "force-dynamic"
 
 const brl = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const spark = (seed: number) =>
-  Array.from({ length: 16 }, (_, i) => 40 + Math.round(Math.sin(i / 2 + seed) * 20 + ((i * 7 + seed * 13) % 12)))
 
 export default async function DashboardPage() {
   await sincronizarMensalidades()
@@ -104,52 +107,46 @@ export default async function DashboardPage() {
       </section>
 
       {/* Indicadores */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
             <StatCard
               title="Total de Atletas"
               value={String(ind.totalAtletas)}
               subtitle={`Ativos: ${ind.ativos} | Inativos: ${ind.inativos}`}
               icon="Users"
               tone="primary"
-              data={spark(1)}
+              percent={ind.totalAtletas > 0 ? Math.round((ind.ativos / ind.totalAtletas) * 100) : 0}
             />
             <StatCard
               title="Presenças (Hoje)"
               value={String(ind.presencasHoje)}
-              subtitle={`${ind.percentualPresenca}% de presença`}
+              subtitle="de presença"
               icon="UserCheck"
               tone="success"
               percent={ind.percentualPresenca}
-              data={spark(2)}
             />
             <StatCard
               title="Ausências (Hoje)"
               value={String(ind.ausenciasHoje)}
-              subtitle={`${ind.percentualAusencia}% de ausência`}
+              subtitle="de ausência"
               icon="UserX"
               tone="destructive"
               percent={ind.percentualAusencia}
-              data={spark(3)}
             />
             <StatCard
               title="Mensalidades Pagas"
               value={brl(ind.receitaRecebida)}
-              subtitle={`${ind.percentualPago}% do total`}
+              subtitle="do total"
               icon="CircleDollarSign"
               tone="info"
               percent={ind.percentualPago}
-              data={spark(4)}
-              variant="bar"
             />
             <StatCard
               title="Pendências"
               value={brl(ind.receitaPendente)}
-              subtitle={`${ind.percentualPendente}% do total`}
+              subtitle="do total"
               icon="AlertCircle"
               tone="primary"
               percent={ind.percentualPendente}
-              data={spark(5)}
-              variant="bar"
             />
           </div>
 
@@ -217,15 +214,15 @@ export default async function DashboardPage() {
               {atraso.length === 0 ? (
                 <EmptyState label="Nenhuma mensalidade em atraso" />
               ) : (
-                <ul className="divide-y divide-border">
+                <ul className="space-y-2">
                   {atraso.map((m, i) => (
                     <li key={i}>
-                      <Link href="/gestao/financeiro" className="flex items-center gap-3 py-2.5 transition-colors hover:opacity-80">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">
+                      <Link href="/gestao/financeiro" className={LIST_ROW}>
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-xs font-black italic text-primary">
                           {initials(m.nome)}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{m.nome}</p>
+                          <p className="truncate text-sm font-bold">{m.nome}</p>
                           <p className="truncate text-xs text-muted-foreground">
                             {m.turma} · Venc.{" "}
                             {m.vencimento.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
@@ -246,11 +243,11 @@ export default async function DashboardPage() {
               {freqTurma.length === 0 ? (
                 <EmptyState label="Cadastre turmas e faça check-ins" />
               ) : (
-                <ul className="space-y-3.5">
+                <ul className="space-y-2">
                   {freqTurma.map((t, i) => (
-                    <li key={i} className="flex items-center gap-3">
+                    <li key={i} className={LIST_ROW}>
                       <Users2 className="h-4 w-4 shrink-0 text-primary" />
-                      <span className="w-32 shrink-0 truncate text-sm">{t.nome}</span>
+                      <span className="w-28 shrink-0 truncate text-sm font-bold">{t.nome}</span>
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
                         <div
                           className="h-full rounded-full"
@@ -271,15 +268,15 @@ export default async function DashboardPage() {
               {treinos.length === 0 ? (
                 <EmptyState label="Nenhuma turma cadastrada" />
               ) : (
-                <ul className="space-y-3">
+                <ul className="space-y-2">
                   {treinos.map((t, i) => (
                     <li key={i}>
-                      <Link href="/gestao/turmas" className="flex items-center gap-3 rounded-lg bg-secondary/50 p-3 transition-colors hover:bg-muted">
+                      <Link href="/gestao/turmas" className={LIST_ROW}>
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
                           <Users2 className="h-4 w-4" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{t.nome}</p>
+                          <p className="truncate text-sm font-bold">{t.nome}</p>
                           <p className="flex items-center gap-1 text-xs text-muted-foreground">
                             <Clock className="h-3 w-3" /> {t.horario}
                           </p>
@@ -369,11 +366,7 @@ export default async function DashboardPage() {
                 {aniversariantes.map((a, i) => (
                   <li
                     key={i}
-                    className={
-                      a.ehHoje
-                        ? "flex items-center gap-3 rounded-lg border border-primary/40 bg-primary/10 p-3"
-                        : "flex items-center gap-3 rounded-lg bg-secondary/50 p-3"
-                    }
+                    className={cn(LIST_ROW, a.ehHoje && "border-primary bg-primary/10")}
                   >
                     <span
                       className={
@@ -411,7 +404,7 @@ export default async function DashboardPage() {
                 <CategoriaDonut data={categorias} />
                 <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {categorias.map((c, i) => (
-                    <li key={i} className="flex items-center gap-2 rounded-lg bg-secondary/50 p-2.5 text-sm">
+                    <li key={i} className={cn(LIST_ROW, "gap-2 text-sm")}>
                       <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: palette[i % palette.length] }} />
                       <span className="truncate text-muted-foreground">{c.nome}</span>
                       <span className="ml-auto font-semibold">
@@ -456,10 +449,7 @@ function ResumoItem({ icon: Icon, tone, label, value }: { icon: any; tone: strin
 function Alerta({ icon: Icon, tone, title, href }: { icon: any; tone: string; title: string; href: string }) {
   return (
     <li>
-      <Link
-        href={href}
-        className="flex items-start gap-3 rounded-lg bg-secondary/50 p-3 transition-colors hover:bg-muted"
-      >
+      <Link href={href} className={cn(LIST_ROW, "items-start")}>
         <span
           className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md"
           style={{ backgroundColor: `color-mix(in oklch, ${tone} 18%, transparent)`, color: tone }}

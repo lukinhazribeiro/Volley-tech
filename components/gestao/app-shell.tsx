@@ -122,7 +122,7 @@ export function AppShell({
       {/* Sidebar desktop (cortina recolhível) */}
       <aside
         className={cn(
-          "hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-in-out lg:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col self-start overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-in-out lg:flex",
           collapsed ? "w-20" : "w-64",
         )}
       >
