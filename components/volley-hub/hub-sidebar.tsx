@@ -17,6 +17,7 @@ import {
   Dumbbell,
   Gauge,
   Sparkles,
+  BookOpen,
   LogOut,
   ShieldCheck,
   Menu,
@@ -194,6 +195,22 @@ export function HubSidebar() {
               </Link>
             )
           })}
+
+          {/* Guia do app (introdução e funcionalidades) */}
+          <p className="px-3 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-widest text-[var(--hub-muted)]">
+            {t("nav.help")}
+          </p>
+          <Link
+            href="/volley-hub/guia"
+            className={`mb-0.5 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+              isActive("/volley-hub/guia")
+                ? "bg-[var(--hub-accent)] font-bold text-[var(--hub-bg)]"
+                : "text-[var(--hub-muted)] hover:bg-[var(--hub-surface)] hover:text-[var(--hub-text)]"
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+            {t("nav.guide")}
+          </Link>
 
           {/* Conta */}
           <p className="px-3 pb-2 pt-4 text-[10px] font-semibold uppercase tracking-widest text-[var(--hub-muted)]">
