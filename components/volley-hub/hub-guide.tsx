@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import {
   Activity,
@@ -12,7 +13,6 @@ import {
   GitBranch,
   History,
   HelpCircle,
-  ListChecks,
   Route,
   Sparkles,
   Target,
@@ -22,6 +22,8 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { VOLLEY_MODULES } from "@/lib/hub/modules"
+import { HUB_SHOTS, MODULE_STEPS } from "./guide-content"
+import { GuideModule } from "./guide-module"
 import { HubCard, PageHeader, SectionTitle } from "./ui"
 
 const MODULE_ICONS: Record<string, LucideIcon> = {
@@ -49,38 +51,6 @@ const FLOW_STEPS = [
     text: "Gere relatórios em PDF e leve o histórico completo de uma atleta com o arquivo portátil .vha.",
   },
 ]
-
-const MODULE_GUIDE: Record<string, { how: string[] }> = {
-  "observe-volleyball": {
-    how: [
-      "Cadastre as equipes e as atletas da partida.",
-      "Use os dois coletores conectados: um registra a ação e o outro, a origem e o destino na quadra.",
-      "Acompanhe no monitor e consulte o histórico dos jogos.",
-      "Exporte o relatório em PDF ou importe o scout para o Hub.",
-    ],
-  },
-  "summary-game": {
-    how: [
-      "Abra o módulo e crie a súmula do jogo.",
-      "Preencha equipes, sets e placar conforme a partida avança.",
-      "Consulte as estatísticas consolidadas e gere o relatório final.",
-    ],
-  },
-  "attack-position": {
-    how: [
-      "Escolha o time e a fase do jogo no coletor.",
-      "Toque na quadra interativa para marcar a posição e a zona de cada ataque.",
-      "Revise o mapa de ataques por fase e exporte o PDF.",
-    ],
-  },
-  gestao: {
-    how: [
-      "Cadastre as atletas e organize as turmas.",
-      "Registre as presenças dos treinos.",
-      "Controle o financeiro e guarde os documentos do clube.",
-    ],
-  },
-}
 
 const HUB_FUNCTIONS: { href: string; title: string; text: string; icon: LucideIcon }[] = [
   {
@@ -196,42 +166,37 @@ export function HubGuide() {
 
       <section className="mb-10">
         <SectionTitle eyebrow="Módulos" title="O que cada módulo faz e como usar" />
-        <div className="grid gap-4 lg:grid-cols-2">
+        <p className="mb-4 max-w-3xl text-pretty text-sm leading-relaxed text-[var(--hub-muted)]">
+          Cada passo mostra a tela real do app. Toque na imagem para abri-la em tamanho maior.
+        </p>
+        <nav aria-label="Ir para um módulo" className="mb-5 flex flex-wrap gap-2">
           {VOLLEY_MODULES.map((m) => {
             const Icon = MODULE_ICONS[m.key] ?? Activity
-            const guide = MODULE_GUIDE[m.key]
             return (
-              <HubCard
+              <a
                 key={m.key}
-                title={m.title}
-                description={m.description}
-                icon={Icon}
-                action={
-                  <Link
-                    href={m.href}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--hub-border-strong)] px-2.5 py-1.5 text-xs font-bold text-[var(--hub-text)] transition-colors hover:border-[var(--hub-accent)] hover:text-[var(--hub-accent)]"
-                  >
-                    Abrir
-                    <ArrowRight className="size-3.5" />
-                  </Link>
-                }
+                href={`#guia-${m.key}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hub-border-strong)] bg-[var(--hub-surface)] px-3 py-1.5 text-xs font-bold text-[var(--hub-text)] transition-colors hover:border-[var(--hub-accent)] hover:text-[var(--hub-accent)]"
               >
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-[var(--hub-accent)]">
-                  {m.tag}
-                </p>
-                {guide && (
-                  <ul className="flex flex-col gap-2">
-                    {guide.how.map((line) => (
-                      <li key={line} className="flex items-start gap-2 text-sm leading-relaxed text-[var(--hub-text)]">
-                        <ListChecks className="mt-0.5 size-4 shrink-0 text-[var(--hub-accent)]" />
-                        <span className="text-pretty">{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </HubCard>
+                <Icon className="size-3.5" />
+                {m.title}
+              </a>
             )
           })}
+        </nav>
+        <div className="flex flex-col gap-6">
+          {VOLLEY_MODULES.map((m) => (
+            <GuideModule
+              key={m.key}
+              id={`guia-${m.key}`}
+              title={m.title}
+              tag={m.tag}
+              description={m.description}
+              href={m.href}
+              icon={MODULE_ICONS[m.key] ?? Activity}
+              steps={MODULE_STEPS[m.key] ?? []}
+            />
+          ))}
         </div>
       </section>
 
@@ -240,24 +205,37 @@ export function HubGuide() {
         <div className="grid gap-3 sm:grid-cols-2">
           {HUB_FUNCTIONS.map((fn) => {
             const Icon = fn.icon
+            const shot = HUB_SHOTS[fn.href]
             return (
               <Link
                 key={fn.href}
                 href={fn.href}
-                className="group flex items-start gap-3 rounded-2xl border border-[var(--hub-border-strong)] bg-[var(--hub-surface)] p-4 transition-colors hover:border-[var(--hub-accent)]"
+                className="group flex flex-col gap-3 rounded-2xl border border-[var(--hub-border-strong)] bg-[var(--hub-surface)] p-4 transition-colors hover:border-[var(--hub-accent)]"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--hub-accent-soft)]">
-                  <Icon className="size-4 text-[var(--hub-accent)]" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-extrabold uppercase tracking-wide text-[var(--hub-text)]">
-                    {fn.title}
+                <span className="flex items-start gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--hub-accent-soft)]">
+                    <Icon className="size-4 text-[var(--hub-accent)]" />
                   </span>
-                  <span className="mt-0.5 block text-pretty text-xs leading-relaxed text-[var(--hub-muted)]">
-                    {fn.text}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-extrabold uppercase tracking-wide text-[var(--hub-text)]">
+                      {fn.title}
+                    </span>
+                    <span className="mt-0.5 block text-pretty text-xs leading-relaxed text-[var(--hub-muted)]">
+                      {fn.text}
+                    </span>
                   </span>
+                  <ArrowRight className="mt-1 size-4 shrink-0 text-[var(--hub-muted)] transition-colors group-hover:text-[var(--hub-accent)]" />
                 </span>
-                <ArrowRight className="mt-1 size-4 shrink-0 text-[var(--hub-muted)] transition-colors group-hover:text-[var(--hub-accent)]" />
+                {shot && (
+                  <Image
+                    src={shot.src}
+                    alt={shot.alt}
+                    width={1440}
+                    height={900}
+                    sizes="(min-width: 640px) 50vw, 100vw"
+                    className="h-auto w-full rounded-lg border border-[var(--hub-border)]"
+                  />
+                )}
               </Link>
             )
           })}
