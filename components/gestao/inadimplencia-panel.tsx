@@ -18,7 +18,7 @@ type Item = {
 export function InadimplenciaPanel({ itens }: { itens: Item[] }) {
   if (itens.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-success/30 bg-success/5 py-14 text-center">
+      <div className="flex flex-col items-center justify-center rounded-xl border border-success/30 bg-success/5 py-14 text-center">
         <CheckCircle2 className="mb-3 h-10 w-10 text-success" />
         <p className="text-base font-semibold text-foreground">Nenhuma pendência</p>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -42,7 +42,7 @@ export function InadimplenciaPanel({ itens }: { itens: Item[] }) {
         return (
           <div
             key={a.atletaId}
-            className={`group relative flex flex-col gap-3 rounded-2xl border p-4 shadow-lg shadow-black/20 ${
+            className={`group relative flex flex-col gap-3 rounded-xl border p-4 ${
               emAtraso ? "border-destructive/50 bg-destructive/5" : "border-border bg-card"
             }`}
           >

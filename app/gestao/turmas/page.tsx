@@ -17,7 +17,7 @@ export default async function TurmasPage() {
       action={
         <Link
           href="/gestao/turmas/novo"
-          className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:scale-[1.02]"
+          className="flex items-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2.5 text-sm font-extrabold text-primary-foreground"
         >
           <Plus className="h-4 w-4" />
           <span className="hidden sm:inline">Nova Turma</span>
@@ -25,19 +25,19 @@ export default async function TurmasPage() {
       }
     >
       {turmas.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card py-16 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card py-16 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/15 text-primary">
             <Users2 className="h-7 w-7" />
           </span>
           <p className="text-sm font-medium">Nenhuma turma cadastrada</p>
-          <Link href="/gestao/turmas/novo" className="mt-2 flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+          <Link href="/gestao/turmas/novo" className="mt-2 flex items-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2 text-sm font-extrabold text-primary-foreground">
             <Plus className="h-4 w-4" /> Nova Turma
           </Link>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {turmas.map((t) => (
-            <div key={t.id} className="flex flex-col rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20">
+            <div key={t.id} className="flex flex-col rounded-xl border border-border bg-card p-5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/15 text-primary">

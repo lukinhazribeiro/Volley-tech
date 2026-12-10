@@ -44,7 +44,7 @@ export function CategoriasManager({ categorias }: { categorias: Categoria[] }) {
       {/* Nova categoria */}
       <form
         action={(fd) => run(() => createCategoria(fd))}
-        className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20 sm:flex-row sm:items-end"
+        className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-end"
       >
         <div className="flex-1">
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground" htmlFor="nome">Nova categoria</label>
@@ -54,12 +54,12 @@ export function CategoriasManager({ categorias }: { categorias: Categoria[] }) {
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground" htmlFor="descricao">Descrição</label>
           <input id="descricao" name="descricao" placeholder="Opcional" className={inputCls} />
         </div>
-        <button type="submit" disabled={pending} className="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/25 disabled:opacity-60">
+        <button type="submit" disabled={pending} className="flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Adicionar
         </button>
       </form>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg shadow-black/20">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         {categorias.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center">
             <Layers className="h-8 w-8 text-primary" />

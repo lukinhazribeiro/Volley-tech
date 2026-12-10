@@ -23,7 +23,7 @@ export default async function AtletasPage({
       action={
         <Link
           href="/gestao/atletas/novo"
-          className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:scale-[1.02]"
+          className="flex items-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2.5 text-sm font-extrabold text-primary-foreground"
         >
           <Plus className="h-4 w-4" />
           <span className="hidden sm:inline">Novo Atleta</span>
@@ -41,17 +41,17 @@ export default async function AtletasPage({
         />
       </form>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg shadow-black/20">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         {atletas.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 text-primary">
+            <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/15 text-primary">
               <Users className="h-7 w-7" />
             </span>
             <p className="text-sm font-medium">Nenhum atleta encontrado</p>
             <p className="max-w-xs text-sm text-muted-foreground">
               Comece cadastrando seu primeiro atleta. A ficha financeira e o histórico são criados automaticamente.
             </p>
-            <Link href="/gestao/atletas/novo" className="mt-2 flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+            <Link href="/gestao/atletas/novo" className="mt-2 flex items-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2 text-sm font-extrabold text-primary-foreground">
               <Plus className="h-4 w-4" /> Novo Atleta
             </Link>
           </div>

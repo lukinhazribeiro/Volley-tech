@@ -72,7 +72,7 @@ export function FrequenciaMensal({
   const comDados = dados.some((t) => t.total > 0)
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-5">
+    <section className="rounded-xl border border-border bg-card p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Relatório Mensal por Turma</h2>

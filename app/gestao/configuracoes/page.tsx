@@ -28,7 +28,7 @@ export default async function ConfiguracoesPage() {
         {stats.map((s) => {
           const Icon = s.icon
           return (
-            <div key={s.label} className="rounded-2xl border border-border bg-card p-5">
+            <div key={s.label} className="rounded-xl border border-border bg-card p-5">
               <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
                 <Icon className="h-5 w-5" />
               </span>
@@ -39,7 +39,7 @@ export default async function ConfiguracoesPage() {
         })}
       </div>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-xl border border-border bg-card p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-primary">
             <Building2 className="h-5 w-5" />

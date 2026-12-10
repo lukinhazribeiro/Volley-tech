@@ -272,7 +272,7 @@ export function IptvEquipe() {
             name={team}
             avatar={
               <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--hub-accent)] to-[oklch(0.58_0.19_35)]">
-                <Users className="size-8 text-black" />
+                <Users className="size-8 text-[var(--hub-bg)]" />
               </span>
             }
           >
@@ -369,7 +369,7 @@ export function IptvEquipe() {
                   >
                     <span
                       className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-sm font-black ${
-                        idx === 0 ? "bg-[var(--hub-accent)] text-black" : "bg-[var(--hub-surface)] text-[var(--hub-muted)]"
+                        idx === 0 ? "bg-[var(--hub-accent)] text-[var(--hub-bg)]" : "bg-[var(--hub-surface)] text-[var(--hub-muted)]"
                       }`}
                     >
                       {idx + 1}

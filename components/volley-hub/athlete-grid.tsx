@@ -141,7 +141,7 @@ function CategoryChip({ label, active, onClick }: { label: string; active: boole
       aria-pressed={active}
       className={`rounded-lg border px-3 py-1.5 text-xs font-extrabold uppercase italic tracking-wide transition-colors ${
         active
-          ? "border-[var(--hub-accent)] bg-[var(--hub-accent)] text-black"
+          ? "border-[var(--hub-accent)] bg-[var(--hub-accent)] text-[var(--hub-bg)]"
           : "border-[var(--hub-border-strong)] bg-[var(--hub-surface)] text-[var(--hub-muted)] hover:text-[var(--hub-text)]"
       }`}
     >

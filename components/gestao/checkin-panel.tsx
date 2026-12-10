@@ -66,7 +66,7 @@ export function CheckinPanel({ turmas }: { turmas: Turma[] }) {
   return (
     <div className="space-y-5">
       {/* Controles */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="flex flex-col gap-1 text-sm">
             <span className="text-muted-foreground">Turma</span>
@@ -95,7 +95,7 @@ export function CheckinPanel({ turmas }: { turmas: Turma[] }) {
         <button
           onClick={salvar}
           disabled={pending || carregando || registros.length === 0}
-          className="flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/25 transition-transform hover:scale-[1.02] disabled:opacity-50"
+          className="flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {salvo ? "Chamada salva" : "Salvar chamada"}
@@ -133,7 +133,7 @@ export function CheckinPanel({ turmas }: { turmas: Turma[] }) {
       </div>
 
       {/* Lista */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         {carregando ? (
           <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" /> Carregando lista...

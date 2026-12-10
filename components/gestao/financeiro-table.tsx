@@ -29,14 +29,14 @@ function StatusBadge({ status }: { status: string }) {
 export function FinanceiroTable({ rows }: { rows: Row[] }) {
   if (rows.length === 0) {
     return (
-      <div className="rounded-2xl border border-border bg-card py-16 text-center text-muted-foreground">
+      <div className="rounded-xl border border-border bg-card py-16 text-center text-muted-foreground">
         Nenhuma mensalidade encontrada. As fichas são geradas automaticamente ao cadastrar atletas.
       </div>
     )
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card">
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>

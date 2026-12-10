@@ -52,7 +52,7 @@ export default async function PagamentosPage() {
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {cards.map((c) => (
-          <div key={c.label} className={`rounded-2xl border p-4 ${c.ring}`}>
+          <div key={c.label} className={`rounded-xl border p-4 ${c.ring}`}>
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {c.label}

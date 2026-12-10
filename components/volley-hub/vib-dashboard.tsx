@@ -195,7 +195,7 @@ function AthleteCard({
       </div>
       <div className="mt-24">
         <span
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-black"
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-[var(--hub-bg)]"
           style={{ background: ORANGE }}
         >
           {classification === "excelente" && <Crown className="size-3.5" />}
@@ -649,7 +649,7 @@ function RivalBar({
       style={{ borderColor: `${ORANGE}66`, boxShadow: `0 0 24px ${ORANGE}1f` }}
     >
       <span
-        className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-black text-black"
+        className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-black text-[var(--hub-bg)]"
         style={{ background: `linear-gradient(90deg, ${ORANGE}, ${AMBER})` }}
       >
         <Users className="size-4" />

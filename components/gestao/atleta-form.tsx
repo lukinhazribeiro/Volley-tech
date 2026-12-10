@@ -118,7 +118,7 @@ export function AtletaForm({
         </p>
       )}
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20">
+      <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="mb-4 text-base font-bold">Dados pessoais</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -186,7 +186,7 @@ export function AtletaForm({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20">
+      <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="mb-1 text-base font-bold">Turmas do atleta</h2>
         <p className="mb-4 text-xs text-muted-foreground">
           Um atleta pode participar de várias turmas. Cada turma tem seu próprio valor e gera uma
@@ -269,7 +269,7 @@ export function AtletaForm({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-lg shadow-black/20">
+      <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="mb-1 flex items-center gap-2 text-base font-bold">
           <GraduationCap className="h-4 w-4 text-primary" /> Mensalidade e bolsa
         </h2>
@@ -337,7 +337,7 @@ export function AtletaForm({
         <button
           type="submit"
           disabled={pending}
-          className="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:scale-[1.02] disabled:opacity-60"
+          className="flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
         >
           {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {initial?.id ? "Salvar alterações" : "Cadastrar atleta"}
