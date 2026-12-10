@@ -28,8 +28,63 @@ export const MODULE_STEPS: Record<string, GuideStep[]> = {
       },
     },
     {
-      title: "Colete com dois aparelhos conectados",
-      text: "Um aparelho registra a ação (saque, recepção, ataque...) e o outro registra a origem e o destino na quadra. Os dois ficam ligados à mesma partida e você acompanha tudo no monitor.",
+      title: "Conecte até 4 aparelhos em tempo real",
+      text: "Entre com a mesma conta em até 4 aparelhos ao mesmo tempo. No painel Aparelhos conectados, cada um escolhe sua função: Coletor 1 (Ações), Coletor 2 (Trajetórias), Técnico ou Auxiliar. Cada função só pode ser usada por um aparelho por vez, e tudo aparece nos outros aparelhos em tempo real.",
+      tip: "Com um aparelho só, deixe em Aparelho único (todas as telas) e alterne entre as abas.",
+      image: {
+        src: "/images/guide/observe-aparelhos.webp",
+        alt: "Painel Aparelhos conectados do Observe com 4 de 4 aparelhos online: Coletor 1, Coletor 2, Técnico e Auxiliar",
+        path: "/observe-volleyball",
+      },
+    },
+    {
+      title: "Coletor 1: registre as ações",
+      text: "O Coletor 1 registra o que acontece em quadra: passe, saque, ataque, bloqueio, defesa e levantamento, sempre com o resultado (certo, ponto, erro ou nota A, B, C). Selecione a atleta e toque na ação. O rodízio gira sozinho quando o saque muda de equipe.",
+      tip: "Errou o toque? Use Desfazer última ação, no topo da partida.",
+      image: {
+        src: "/images/guide/observe-coletor1.webp",
+        alt: "Coletor 1 do Observe com a quadra dos dois lados, atletas em posição e os botões de ação Passe e Saque com resultados",
+        path: "/observe-volleyball",
+      },
+    },
+    {
+      title: "Modo simples: só a equipe observada",
+      text: "Quando não dá para acompanhar atleta por atleta, toque em Ativar modo simples. Você escolhe a equipe observada e registra só o fundamento e o resultado, sem selecionar atletas. A quadra mostra o rodízio apenas como referência.",
+      tip: "O modo normal registra atleta, posição e rodízio. Use o simples para ganhar velocidade e o normal quando quiser estatística por atleta.",
+      image: {
+        src: "/images/guide/observe-simples.webp",
+        alt: "Coletor 1 em modo simples, com a equipe observada selecionada e os botões Saque, Certo, Ponto e Erro",
+        path: "/observe-volleyball",
+      },
+    },
+    {
+      title: "Coletor 2: origem e destino na quadra",
+      text: "O Coletor 2 mapeia as trajetórias. Escolha Saque ou Ataque, o tipo da jogada, toque na ORIGEM e depois no DESTINO (zonas de 4 a 1) e use Registrar. Registre na mesma ordem do Coletor 1: a equipe da trajetória é definida automaticamente pela ação correspondente.",
+      tip: "Usou o botão errado? Desfazer remove o último registro.",
+      image: {
+        src: "/images/guide/observe-coletor2.webp",
+        alt: "Coletor 2 do Observe com escolha de Saque ou Ataque, mapa de origem, nove zonas de destino e distribuição por tipo",
+        path: "/observe-volleyball",
+      },
+    },
+    {
+      title: "Acompanhamento: o painel de análise",
+      text: "A aba Acompanhamento monta o Painel de Análise com o placar e as abas Resumo, Saque, Ataque, Defesa, Bloqueio, Levantamento, Transição / Rally, Atletas, Relatório e Associações. Filtre por equipe e por set. No Resumo você vê a evolução do placar ponto a ponto.",
+      image: {
+        src: "/images/guide/observe-acompanhamento.webp",
+        alt: "Painel de Análise do Observe com a evolução do placar por set e as abas de dados",
+        path: "/observe-volleyball",
+      },
+    },
+    {
+      title: "Abas de dados: saque e ataque",
+      text: "Cada aba cruza os dois coletores. Em Saque você vê tipos, origem, as 9 zonas de destino e o resultado. Em Ataque, as direções e os padrões, com as trajetórias desenhadas na quadra e filtros por origem.",
+      tip: "As abas só mostram dados depois que os coletores registraram jogadas na partida.",
+      image: {
+        src: "/images/guide/observe-ataque.webp",
+        alt: "Aba Ataque do Painel de Análise com tipos de ataque, origem da trajetória e trajetórias desenhadas na quadra",
+        path: "/observe-volleyball",
+      },
     },
     {
       title: "Finalize e leve para o Hub",
